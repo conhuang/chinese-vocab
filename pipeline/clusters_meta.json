@@ -1,0 +1,499 @@
+[
+  {
+    "id": "perception-observation",
+    "name": "Perception & Observation",
+    "zhName": "观察与感知",
+    "summary": "Ways of seeing, watching from above, monitoring, scanning, and noticing.",
+    "contrastGuides": [
+      {
+        "words": [
+          "鸟瞰",
+          "俯瞰"
+        ],
+        "note": "Both mean to look down from above. 俯瞰 (fǔkàn) is the standard verb for overlooking from a high vantage point (mountain, skyscraper, plane). 鸟瞰 (niǎokàn) literally means 'bird's-eye view' — more vivid/panoramic, often used for maps, aerial shots, or sweeping overviews."
+      },
+      {
+        "words": [
+          "辨认",
+          "觉察"
+        ],
+        "note": "辨认 (biànrèn) is actively identifying or distinguishing something visually/auditorily (辨认身影/字迹). 觉察 (juéchá) is noticing or sensing a subtle change, motion, or hidden intent (often used in the negative: 觉察不出)."
+      },
+      {
+        "words": [
+          "监视",
+          "扫描"
+        ],
+        "note": "监视 (jiānshì) means ongoing human or system surveillance with intent to monitor/control. 扫描 (sǎomiáo) is a technical sweep to capture data or inspect an object (radar, CT, QR code)."
+      }
+    ]
+  },
+  {
+    "id": "clarity-sharpness",
+    "name": "Sharpness, Clarity & Light",
+    "zhName": "锋利与澄澈",
+    "summary": "Physical vs. figurative sharpness, transparency, purity, and sparkling visual textures.",
+    "contrastGuides": [
+      {
+        "words": [
+          "犀利",
+          "锋利"
+        ],
+        "note": "锋利 (fēnglì) describes a physically sharp blade or edge (锋利的小刀). 犀利 (xīlì) is almost always figurative: piercing eyes (犀利的眼睛), incisive remarks, or sharp analysis."
+      },
+      {
+        "words": [
+          "透明",
+          "晶莹",
+          "玲珑剔透"
+        ],
+        "note": "透明 (tòumíng) is neutral/functional transparency (glass, plastic, policy). 晶莹 (jīngyíng) emphasizes sparkling, dew- or ice-like luster. 玲珑剔透 (línglóng tītòu) is an elevated idiom praising intricate, exquisitely translucent craftsmanship (like ice sculptures or jade) — or a sharp, quick-witted mind."
+      }
+    ]
+  },
+  {
+    "id": "grandeur-aesthetics",
+    "name": "Grandeur, Luxury & Refinement",
+    "zhName": "华美与庄严",
+    "summary": "Adjectives of elegance, opulence, majesty, and aesthetic impression.",
+    "contrastGuides": [
+      {
+        "words": [
+          "精致",
+          "华丽",
+          "奢华",
+          "壮丽"
+        ],
+        "note": "精致 (jīngzhì) = finely crafted, delicate, small-scale precision (小刀, 餐具). 华丽 (huálì) = ornate, gorgeous, visually dazzling (写字楼, 辞藻). 奢华 (shēhuá) = lavish, extravagant wealth (装潢奢华的豪宅). 壮丽 (zhuànglì) = grand and awe-inspiring, usually landscapes or architecture (壮丽海景)."
+      },
+      {
+        "words": [
+          "庄严",
+          "辉煌"
+        ],
+        "note": "庄严 (zhuāngyán) conveys solemnity, dignity, and awe (often quiet and weighty). 辉煌 (huīhuáng) conveys dazzling glory, achievement, or bright splendor."
+      }
+    ]
+  },
+  {
+    "id": "gravity-gloom",
+    "name": "Weight, Solemnity & Gloom",
+    "zhName": "沉重与阴郁",
+    "summary": "Heavy burdens, serious tone, overcast/gloomy moods, and deep thought — rich in the shared morphemes 重 and 沉.",
+    "contrastGuides": [
+      {
+        "words": [
+          "凝重",
+          "郑重",
+          "繁重"
+        ],
+        "note": "All share 重 (heavy/weighty) with distinct targets: 凝重 (níngzhòng) = heavy, grave atmosphere, tone, or expression (凝重的鲸歌). 郑重 (zhèngzhòng) = earnest, formal, solemn attitude when speaking/promising (郑重承诺). 繁重 (fánzhòng) = heavy and burdensome workload (繁重的劳作)."
+      },
+      {
+        "words": [
+          "低沉",
+          "阴沉",
+          "阴霾"
+        ],
+        "note": "低沉 (dīchén) = low-pitched sound or downcast spirits (低沉的隆隆声). 阴沉 (yīnchén) = gloomy/overcast sky or grim, dark facial expression. 阴霾 (yīnmái) = literal haze/smog, or figuratively a dark cloud of gloom/dread hanging over someone (一脸阴霾)."
+      }
+    ]
+  },
+  {
+    "id": "instability-upheaval",
+    "name": "Turbulence, Upheaval & Shaking",
+    "zhName": "动荡与颠覆",
+    "summary": "Social/mental instability, shaking foundations, physical jolts, and chaos.",
+    "contrastGuides": [
+      {
+        "words": [
+          "动荡",
+          "动摇",
+          "颠覆"
+        ],
+        "note": "动荡 (dòngdàng) = macro-level turbulence or unrest (动荡不安的时期). 动摇 (dòngyáo) = wavering or destabilizing belief/confidence/foundations (信心已经动摇). 颠覆 (diānfù) = completely upending or overthrowing an existing order or way of life (颠覆普通人的生活)."
+      },
+      {
+        "words": [
+          "颠簸",
+          "颤抖",
+          "痉挛"
+        ],
+        "note": "颠簸 (diānbǒ) = external bumping/jolting (boats, bumpy roads, turbulence). 颤抖 (chàndǒu) = trembling/shivering of a body from cold, fear, or pain. 痉挛 (jìngluán) = involuntary muscle spasm/convulsion (or poetic metaphor for a brief violent shudder)."
+      }
+    ]
+  },
+  {
+    "id": "governance-power",
+    "name": "Governance, Policy & Institutions",
+    "zhName": "政治与治理",
+    "summary": "States, regulation, censorship, sanctions, military, and formal institutional power.",
+    "contrastGuides": [
+      {
+        "words": [
+          "监管",
+          "审查",
+          "制裁",
+          "裁定"
+        ],
+        "note": "监管 (jiānguǎn) = ongoing regulatory oversight (监管 AI/金融). 审查 (shěnchá) = inspection/vetting or censorship (内容审查). 制裁 (zhìcái) = punitive sanctions (受美国制裁). 裁定 (cáidìng) = formal judicial/official ruling (被裁定犯有谋杀罪)."
+      },
+      {
+        "words": [
+          "颁发",
+          "授奖"
+        ],
+        "note": "颁发 (bānfā) is broader: issuing official certificates, medals, orders, or awards (颁发证书/奖章). 授奖 (shòujiǎng) specifically means conferring a prize or award."
+      }
+    ]
+  },
+  {
+    "id": "crime-conflict",
+    "name": "Crime, Justice & Deprivation",
+    "zhName": "罪行与冲突",
+    "summary": "Financial crimes, sentencing, coercion, taking away power, and armed conflict.",
+    "contrastGuides": [
+      {
+        "words": [
+          "贪污",
+          "挪用"
+        ],
+        "note": "贪污 (tānwū) = embezzlement/graft: pocketing public/company funds for yourself permanently. 挪用 (nuóyòng) = misappropriation: diverting funds for an unauthorized purpose (even if you claim you'll return them)."
+      },
+      {
+        "words": [
+          "剥夺",
+          "夺走"
+        ],
+        "note": "剥夺 (bōduó) is formal/abstract — stripping someone of rights, status, or power (剥夺权力/自由). 夺走 (duózǒu) is more vivid/direct — snatching something away (夺走生命/你的世界)."
+      },
+      {
+        "words": [
+          "量刑",
+          "刑期"
+        ],
+        "note": "量刑 (liàngxíng) is the verb/process of determining the sentence according to law (按贪污罪量刑). 刑期 (xíngqī) is the resulting length of the prison term (刑期五年至终身监禁)."
+      }
+    ]
+  },
+  {
+    "id": "emotion-attitude",
+    "name": "Emotions, Contempt & Psychology",
+    "zhName": "情感与心理",
+    "summary": "Feelings, disdain, obsession, vulnerability, relief, and interpersonal attitudes.",
+    "contrastGuides": [
+      {
+        "words": [
+          "轻蔑",
+          "鄙夷",
+          "侮辱"
+        ],
+        "note": "轻蔑 (qīngmiè) = condescending scorn/disdain shown in expression or tone. 鄙夷 (bǐyí) = literary, even sharper moral disgust/looking down on someone (鄙夷的目光). 侮辱 (wǔrǔ) = an overt act or statement that humiliates/insults someone."
+      },
+      {
+        "words": [
+          "迷恋",
+          "热衷"
+        ],
+        "note": "迷恋 (míliàn) = emotional infatuation or deep obsession with something/someone (迷恋冰雪艺术). 热衷 (rèzhōng) = keenly enthusiastic about an activity, trend, or pursuit, often with a slightly critical or detached tone (热衷于那一套)."
+      },
+      {
+        "words": [
+          "释然",
+          "如释重负"
+        ],
+        "note": "释然 (shìrán) = quiet inner peace and letting go of a doubt, worry, or grudge (想到这里我很释然). 如释重负 (rú shì zhòng fù) = vivid idiom meaning sudden, physical-feeling relief as if setting down a heavy load."
+      }
+    ]
+  },
+  {
+    "id": "urgency-action",
+    "name": "Urgency, Decisions & Helplessness",
+    "zhName": "决断与紧迫",
+    "summary": "Being caught off guard, pressing deadlines, making choices, delegating, and summoning.",
+    "contrastGuides": [
+      {
+        "words": [
+          "束手无策",
+          "不知所措"
+        ],
+        "note": "束手无策 (shùshǒu wúcè) = completely out of solutions/tactics when facing a tough problem ('hands tied, no plan'). 不知所措 (bùzhī suǒcuò) = flustered, panicking, or at a loss for what to do in an overwhelming moment."
+      },
+      {
+        "words": [
+          "迫在眉睫",
+          "猝不及防",
+          "仓促"
+        ],
+        "note": "迫在眉睫 (pò zài méijié) = an imminent crisis right in front of your eyes. 猝不及防 (cù bù jí fáng) = happening so suddenly you had no time to react/defend. 仓促 (cāngcù) = hasty, rushed, lacking preparation (过程非常仓促)."
+      },
+      {
+        "words": [
+          "召集",
+          "召唤",
+          "派出",
+          "委派"
+        ],
+        "note": "召集 (zhàojí) = convene people for a meeting/assembly (召集开会). 召唤 (zhàohuàn) = summon/call forth (more dramatic, mythic, or remote: 召唤蓝鲸). 派出 (pàichū) = dispatch people/units outward. 委派 (wěipài) = formally entrust/delegate a task or role."
+      }
+    ]
+  },
+  {
+    "id": "discourse-media",
+    "name": "Speech, Media & Judgement",
+    "zhName": "言论与传媒",
+    "summary": "Reporting, citing, promising, broadcasting, ambiguity, and critical appraisal.",
+    "contrastGuides": [
+      {
+        "words": [
+          "声称",
+          "引述",
+          "许诺"
+        ],
+        "note": "声称 (shēngchēng) = claim/allege (carries journalistic skepticism — not yet verified). 引述 (yǐnshù) = quote/cite a source in news/formal writing (传媒引述警方称). 许诺 (xǔnuò) = make a promise/commitment."
+      },
+      {
+        "words": [
+          "不解",
+          "语焉不详",
+          "可疑"
+        ],
+        "note": "不解 (bùjiě) = puzzled, unable to understand (from the listener's side). 语焉不详 (yǔ yān bù xiáng) = speaking vaguely without giving key details (from the speaker's side). 可疑 (kěyí) = suspicious, doubtful."
+      }
+    ]
+  },
+  {
+    "id": "time-logic",
+    "name": "Time, Change & Discourse Connectors",
+    "zhName": "时间与逻辑连接",
+    "summary": "High-frequency logical connectors, temporal markers, transitions, and idioms of time.",
+    "contrastGuides": [
+      {
+        "words": [
+          "刹那",
+          "飞逝",
+          "推移",
+          "过渡"
+        ],
+        "note": "刹那 (chànà) = an instant/split second (note pronunciation chà, vs. 刹住 shā!). 飞逝 (fēishì) = time flying swiftly (时光飞逝). 推移 (tuīyí) = steady, gradual passage of time (随着时间推移). 过渡 (guòdù) = transitional phase from one state/system to another (向后量子密码过渡)."
+      },
+      {
+        "words": [
+          "沧海桑田",
+          "沧桑"
+        ],
+        "note": "沧海桑田 (cānghǎi sāngtián) is the full idiom ('seas turning into mulberry fields') for vast historical/geological transformations. 沧桑 (cāngsāng) is its condensed form, commonly used for weathered life experience (经历了一百三十多年沧桑)."
+      },
+      {
+        "words": [
+          "即使",
+          "只不过",
+          "无疑",
+          "一概"
+        ],
+        "note": "Four ultra-high-value written/spoken connectors: 即使 (even if, pairs with 也), 只不过 (merely / it's just that), 无疑 (undoubtedly), 一概 (without exception / all alike, often with negative: 一概懒得回答)."
+      }
+    ]
+  },
+  {
+    "id": "tech-computing",
+    "name": "Tech, AI & Security",
+    "zhName": "科技与信息安全",
+    "summary": "Computing, cryptography, AI alignment, networking, sensors, and digital interfaces.",
+    "contrastGuides": [
+      {
+        "words": [
+          "截图",
+          "截屏"
+        ],
+        "note": "Nearly synonymous for 'screenshot', with subtle usage nuance: 截图 (jiétú) is more common as both noun and verb in mainland tech writing and can mean cropping/capturing part of a screen. 截屏 (jiépíng) emphasizes capturing the whole screen (especially mobile/news reports like BBC中文)."
+      },
+      {
+        "words": [
+          "加密",
+          "密钥",
+          "证书"
+        ],
+        "note": "Core cryptography trio: 加密 (jiāmì) = encrypt (verb/modifier), 密钥 (mìyào — note standard reading yào, colloquially yuè) = cryptographic key, 证书 (zhèngshū) = digital/SSL certificate."
+      },
+      {
+        "words": [
+          "默认",
+          "切换",
+          "格式化",
+          "拷贝"
+        ],
+        "note": "Everyday software verbs: 默认 (default), 切换 (switch channels/modes/tabs), 格式化 (format/wipe a drive), 拷贝 (copy — loanword, common in tech/media)."
+      }
+    ]
+  },
+  {
+    "id": "economy-work",
+    "name": "Wealth, Work & Society",
+    "zhName": "经济与职场",
+    "summary": "Finance, profit, poverty, careers, urban life, and social mobility.",
+    "contrastGuides": [
+      {
+        "words": [
+          "获利",
+          "赚头"
+        ],
+        "note": "获利 (huòlì) is standard/formal for making a profit or financial gain (股票获利). 赚头 (zhuàntou) is colloquial noun meaning 'profit margin / worth doing for the money' (有很大赚头)."
+      },
+      {
+        "words": [
+          "一文不名",
+          "一无所有"
+        ],
+        "note": "一文不名 (yī wén bù míng) specifically means completely penniless (not a single coin to one's name — 名 here means 'possess'). 一无所有 (yī wú suǒ yǒu) is broader: possessing nothing at all (wealth, status, or hope)."
+      },
+      {
+        "words": [
+          "边缘",
+          "边缘化"
+        ],
+        "note": "边缘 (biānyuán) is the physical or figurative edge/margin. Adding 化 turns it into the verb 边缘化 (biānyuánhuà) = to marginalize a group or topic."
+      }
+    ]
+  },
+  {
+    "id": "ocean-maritime",
+    "name": "Ocean, Ships & Voyages",
+    "zhName": "海洋与航海",
+    "summary": "Vessels, nautical parts, marine geography, water dynamics, and sea journeys.",
+    "contrastGuides": [
+      {
+        "words": [
+          "游艇",
+          "潜艇",
+          "巡逻艇",
+          "捕鲸船"
+        ],
+        "note": "艇 (tǐng) refers to sleek, lighter, or specialized watercraft: 游艇 (yacht), 潜艇 (submarine), 巡逻艇 (patrol boat). 船 (chuán) is the broader word for larger/general ships like 捕鲸船 (whaling ship)."
+      },
+      {
+        "words": [
+          "汹涌",
+          "湍急"
+        ],
+        "note": "汹涌 (xiōngyǒng) describes surging, churning, powerful waves (big volume/swell — sea, tides, crowds). 湍急 (tuānjí) describes rapid, rushing currents in a river or narrow channel."
+      },
+      {
+        "words": [
+          "航程",
+          "归程",
+          "驶离",
+          "搁浅"
+        ],
+        "note": "Voyage lifecycle: 驶离 (sail away from), 航程 (the voyage/range), 搁浅 (run aground — also figurative for stalled talks/plans!), 归程 (the return journey)."
+      }
+    ]
+  },
+  {
+    "id": "nature-geography-biology",
+    "name": "Nature, Geography & Biology",
+    "zhName": "自然地理生物",
+    "summary": "Covers wildlife, landforms, plants, biological processes, and large-scale natural environments.",
+    "contrastGuides": [
+      {
+        "words": [
+          "广阔",
+          "茫茫",
+          "渺小",
+          "狭小"
+        ],
+        "note": "Scale contrasts: 广阔 (guǎngkuò) = wide and expansive (海面, 前景); 茫茫 (mángmáng) = vast and indistinct/hazy (茫茫血雾/人海); 渺小 (miǎoxiǎo) = tiny/insignificant in moral or cosmic scale; 狭小 (xiáxiǎo) = physically cramped/narrow (狭小的公寓)."
+      },
+      {
+        "words": [
+          "山脊",
+          "悬崖",
+          "深渊"
+        ],
+        "note": "Terrain verticality: 山脊 (shānjǐ) = mountain ridge (high spine); 悬崖 (xuányá) = sheer cliff edge; 深渊 (shēnyuān) = bottomless abyss (often figurative too: 陷入深渊)."
+      }
+    ]
+  },
+  {
+    "id": "physics-matter-cosmos",
+    "name": "Physics, Matter & Cosmos",
+    "zhName": "物理物质宇宙",
+    "summary": "Encompasses physics concepts, raw materials, thermal states, astronomical objects, and scientific instruments.",
+    "contrastGuides": [
+      {
+        "words": [
+          "沸水",
+          "灼热",
+          "熔化",
+          "熄灭"
+        ],
+        "note": "Thermal states & verbs: 沸水 (fèishuǐ) = boiling water; 灼热 (zhuórè) = scorching/burning sensation; 熔化 (rónghuà) = melt solids like rock/metal (火 radical, vs. 融化 for ice/snow!); 熄灭 (xīmiè) = extinguish/die out (fire or volcano)."
+      },
+      {
+        "words": [
+          "提炼",
+          "滤",
+          "铸"
+        ],
+        "note": "Material processing verbs: 提炼 (tíliàn) = refine/extract pure substance (also figurative: 提炼观点); 滤 / 过滤 (guòlǜ) = filter impurities out; 铸 (zhù) = cast molten metal into a mold."
+      }
+    ]
+  },
+  {
+    "id": "science-tech-math",
+    "name": "Science, Technology & Mathematics",
+    "zhName": "科学技术数学",
+    "summary": "Includes advanced scientific theories, technological infrastructure, mathematics, and high-tech processes.",
+    "contrastGuides": [
+      {
+        "words": [
+          "跃迁",
+          "惯性",
+          "定律"
+        ],
+        "note": "Core physics/sci-fi terms: 跃迁 (yuèqiān) = quantum jump or sudden leap between states/levels; 惯性 (guànxìng) = inertia (literal physics or figurative habit); 定律 (dìnglǜ) = scientific law (惯性定律)."
+      },
+      {
+        "words": [
+          "算术",
+          "黎曼猜想",
+          "菲尔兹奖"
+        ],
+        "note": "Math spectrum from everyday to research: 算术 (suànshù) = basic arithmetic; 黎曼猜想 (Límàn cāixiǎng) = Riemann Hypothesis; 菲尔兹奖 (Fēi'ěrzī jiǎng) = Fields Medal."
+      }
+    ]
+  },
+  {
+    "id": "motion-physical",
+    "name": "Motion, Posture & Sound",
+    "zhName": "动作与声态",
+    "summary": "Direct movement, verticality, physical actions, stillness, and acoustic imagery.",
+    "contrastGuides": [
+      {
+        "words": [
+          "径直",
+          "笔直",
+          "垂直"
+        ],
+        "note": "All share 直 (straight) with distinct geometry: 径直 (jìngzhí) is an adverb of motion — heading straight toward a target without detour (径直冲来). 笔直 (bǐzhí) is an adjective — straight as a ruler/pen (笔直的边缘/街道). 垂直 (chuízhí) = perpendicular / vertical (90° angle)."
+      },
+      {
+        "words": [
+          "轰轰",
+          "隆隆声",
+          "回荡"
+        ],
+        "note": "Soundscape trio: 轰轰 (hōnghōng) = loud booming/roaring onomatopoeia; 隆隆声 (lónglóngshēng) = deep, continuous rumbling (thunder, engines, whale song); 回荡 (huídàng) = verb meaning sound reverberating/echoing through a space."
+      },
+      {
+        "words": [
+          "刹住",
+          "掠过",
+          "矗立",
+          "纹丝不动"
+        ],
+        "note": "Motion vs. stillness: 刹住 (shāzhù — brake sharply/halt suddenly), 掠过 (skim/sweep swiftly past), 矗立 (stand tall and towering), 纹丝不动 (completely motionless, not moving a hair)."
+      }
+    ]
+  }
+]

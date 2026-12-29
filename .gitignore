@@ -1,0 +1,28 @@
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+
+# Personal Kobo databases, MoCi runtime DB, backups, & generated/downloaded data
+vocabulary_builder.sqlite3
+vocabulary_builder.sqlite3-*
+data/moci.sqlite3
+data/moci.sqlite3-*
+data/backups/
+data/cedict_ts.u8
+data/vocab_data.json
+web/public/vocab_data.json
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node / Web frontend build artifacts
+web/node_modules/
+web/dist/
+*.tsbuildinfo
+
+# OS / Editor
+.DS_Store

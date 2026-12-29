@@ -1,0 +1,971 @@
+{
+  "version": 1,
+  "vectors": [
+    {
+      "name": "new_again",
+      "wordId": "犀利",
+      "prev": null,
+      "rating": "again",
+      "now": 1766894400000,
+      "expected": {
+        "id": "犀利",
+        "status": "learning",
+        "reps": 0,
+        "lapses": 1,
+        "stability": 0.25,
+        "difficulty": 7.0,
+        "intervalDays": 0.007,
+        "dueAt": 1766895000000,
+        "lastReviewedAt": 1766894400000
+      }
+    },
+    {
+      "name": "new_hard",
+      "wordId": "犀利",
+      "prev": null,
+      "rating": "hard",
+      "now": 1766894400000,
+      "expected": {
+        "id": "犀利",
+        "status": "learning",
+        "reps": 1,
+        "lapses": 0,
+        "stability": 0.5,
+        "difficulty": 6.0,
+        "intervalDays": 0.5,
+        "dueAt": 1766937600000,
+        "lastReviewedAt": 1766894400000
+      }
+    },
+    {
+      "name": "new_good",
+      "wordId": "犀利",
+      "prev": null,
+      "rating": "good",
+      "now": 1766894400000,
+      "expected": {
+        "id": "犀利",
+        "status": "review",
+        "reps": 1,
+        "lapses": 0,
+        "stability": 1.5,
+        "difficulty": 5.0,
+        "intervalDays": 1.5,
+        "dueAt": 1767024000000,
+        "lastReviewedAt": 1766894400000
+      }
+    },
+    {
+      "name": "new_easy",
+      "wordId": "犀利",
+      "prev": null,
+      "rating": "easy",
+      "now": 1766894400000,
+      "expected": {
+        "id": "犀利",
+        "status": "review",
+        "reps": 1,
+        "lapses": 0,
+        "stability": 4.0,
+        "difficulty": 3.5,
+        "intervalDays": 4.0,
+        "dueAt": 1767240000000,
+        "lastReviewedAt": 1766894400000
+      }
+    },
+    {
+      "name": "after_new_again_again",
+      "wordId": "犀利",
+      "prev": {
+        "id": "犀利",
+        "status": "learning",
+        "reps": 0,
+        "lapses": 1,
+        "stability": 0.25,
+        "difficulty": 7.0,
+        "intervalDays": 0.007,
+        "dueAt": 1766895000000,
+        "lastReviewedAt": 1766894400000
+      },
+      "rating": "again",
+      "now": 1766895000000,
+      "expected": {
+        "id": "犀利",
+        "status": "learning",
+        "reps": 0,
+        "lapses": 2,
+        "stability": 0.25,
+        "difficulty": 7.0,
+        "intervalDays": 0.007,
+        "dueAt": 1766895600000,
+        "lastReviewedAt": 1766895000000
+      }
+    },
+    {
+      "name": "after_new_again_hard",
+      "wordId": "犀利",
+      "prev": {
+        "id": "犀利",
+        "status": "learning",
+        "reps": 0,
+        "lapses": 1,
+        "stability": 0.25,
+        "difficulty": 7.0,
+        "intervalDays": 0.007,
+        "dueAt": 1766895000000,
+        "lastReviewedAt": 1766894400000
+      },
+      "rating": "hard",
+      "now": 1766895000000,
+      "expected": {
+        "id": "犀利",
+        "status": "learning",
+        "reps": 1,
+        "lapses": 1,
+        "stability": 0.5,
+        "difficulty": 6.0,
+        "intervalDays": 0.5,
+        "dueAt": 1766938200000,
+        "lastReviewedAt": 1766895000000
+      }
+    },
+    {
+      "name": "after_new_again_good",
+      "wordId": "犀利",
+      "prev": {
+        "id": "犀利",
+        "status": "learning",
+        "reps": 0,
+        "lapses": 1,
+        "stability": 0.25,
+        "difficulty": 7.0,
+        "intervalDays": 0.007,
+        "dueAt": 1766895000000,
+        "lastReviewedAt": 1766894400000
+      },
+      "rating": "good",
+      "now": 1766895000000,
+      "expected": {
+        "id": "犀利",
+        "status": "review",
+        "reps": 1,
+        "lapses": 1,
+        "stability": 1.5,
+        "difficulty": 5.0,
+        "intervalDays": 1.5,
+        "dueAt": 1767024600000,
+        "lastReviewedAt": 1766895000000
+      }
+    },
+    {
+      "name": "after_new_again_easy",
+      "wordId": "犀利",
+      "prev": {
+        "id": "犀利",
+        "status": "learning",
+        "reps": 0,
+        "lapses": 1,
+        "stability": 0.25,
+        "difficulty": 7.0,
+        "intervalDays": 0.007,
+        "dueAt": 1766895000000,
+        "lastReviewedAt": 1766894400000
+      },
+      "rating": "easy",
+      "now": 1766895000000,
+      "expected": {
+        "id": "犀利",
+        "status": "review",
+        "reps": 1,
+        "lapses": 1,
+        "stability": 4.0,
+        "difficulty": 3.5,
+        "intervalDays": 4.0,
+        "dueAt": 1767240600000,
+        "lastReviewedAt": 1766895000000
+      }
+    },
+    {
+      "name": "good_progression_step_1",
+      "wordId": "俯瞰",
+      "prev": null,
+      "rating": "good",
+      "now": 1766894400000,
+      "expected": {
+        "id": "俯瞰",
+        "status": "review",
+        "reps": 1,
+        "lapses": 0,
+        "stability": 1.5,
+        "difficulty": 5.0,
+        "intervalDays": 1.5,
+        "dueAt": 1767024000000,
+        "lastReviewedAt": 1766894400000
+      }
+    },
+    {
+      "name": "good_progression_step_2",
+      "wordId": "俯瞰",
+      "prev": {
+        "id": "俯瞰",
+        "status": "review",
+        "reps": 1,
+        "lapses": 0,
+        "stability": 1.5,
+        "difficulty": 5.0,
+        "intervalDays": 1.5,
+        "dueAt": 1767024000000,
+        "lastReviewedAt": 1766894400000
+      },
+      "rating": "good",
+      "now": 1767024000000,
+      "expected": {
+        "id": "俯瞰",
+        "status": "review",
+        "reps": 2,
+        "lapses": 0,
+        "stability": 3.02,
+        "difficulty": 4.85,
+        "intervalDays": 3.025,
+        "dueAt": 1767285338400,
+        "lastReviewedAt": 1767024000000
+      }
+    },
+    {
+      "name": "good_progression_step_3",
+      "wordId": "俯瞰",
+      "prev": {
+        "id": "俯瞰",
+        "status": "review",
+        "reps": 2,
+        "lapses": 0,
+        "stability": 3.02,
+        "difficulty": 4.85,
+        "intervalDays": 3.025,
+        "dueAt": 1767285338400,
+        "lastReviewedAt": 1767024000000
+      },
+      "rating": "good",
+      "now": 1767285338400,
+      "expected": {
+        "id": "俯瞰",
+        "status": "review",
+        "reps": 3,
+        "lapses": 0,
+        "stability": 6.14,
+        "difficulty": 4.7,
+        "intervalDays": 6.14,
+        "dueAt": 1767815805024,
+        "lastReviewedAt": 1767285338400
+      }
+    },
+    {
+      "name": "good_progression_step_4",
+      "wordId": "俯瞰",
+      "prev": {
+        "id": "俯瞰",
+        "status": "review",
+        "reps": 3,
+        "lapses": 0,
+        "stability": 6.14,
+        "difficulty": 4.7,
+        "intervalDays": 6.14,
+        "dueAt": 1767815805024,
+        "lastReviewedAt": 1767285338400
+      },
+      "rating": "good",
+      "now": 1767815805024,
+      "expected": {
+        "id": "俯瞰",
+        "status": "review",
+        "reps": 4,
+        "lapses": 0,
+        "stability": 12.58,
+        "difficulty": 4.55,
+        "intervalDays": 12.584,
+        "dueAt": 1768903056576,
+        "lastReviewedAt": 1767815805024
+      }
+    },
+    {
+      "name": "good_progression_step_5",
+      "wordId": "俯瞰",
+      "prev": {
+        "id": "俯瞰",
+        "status": "review",
+        "reps": 4,
+        "lapses": 0,
+        "stability": 12.58,
+        "difficulty": 4.55,
+        "intervalDays": 12.584,
+        "dueAt": 1768903056576,
+        "lastReviewedAt": 1767815805024
+      },
+      "rating": "good",
+      "now": 1768903056576,
+      "expected": {
+        "id": "俯瞰",
+        "status": "mastered",
+        "reps": 5,
+        "lapses": 0,
+        "stability": 25.99,
+        "difficulty": 4.4,
+        "intervalDays": 25.99,
+        "dueAt": 1771148616768,
+        "lastReviewedAt": 1768903056576
+      }
+    },
+    {
+      "name": "good_progression_step_6",
+      "wordId": "俯瞰",
+      "prev": {
+        "id": "俯瞰",
+        "status": "mastered",
+        "reps": 5,
+        "lapses": 0,
+        "stability": 25.99,
+        "difficulty": 4.4,
+        "intervalDays": 25.99,
+        "dueAt": 1771148616768,
+        "lastReviewedAt": 1768903056576
+      },
+      "rating": "good",
+      "now": 1771148616768,
+      "expected": {
+        "id": "俯瞰",
+        "status": "mastered",
+        "reps": 6,
+        "lapses": 0,
+        "stability": 54.12,
+        "difficulty": 4.25,
+        "intervalDays": 54.124,
+        "dueAt": 1775824945488,
+        "lastReviewedAt": 1771148616768
+      }
+    },
+    {
+      "name": "post_mastered_lapse_recovery_1_again",
+      "wordId": "俯瞰",
+      "prev": {
+        "id": "俯瞰",
+        "status": "mastered",
+        "reps": 6,
+        "lapses": 0,
+        "stability": 54.12,
+        "difficulty": 4.25,
+        "intervalDays": 54.124,
+        "dueAt": 1775824945488,
+        "lastReviewedAt": 1771148616768
+      },
+      "rating": "again",
+      "now": 1775824945488,
+      "expected": {
+        "id": "俯瞰",
+        "status": "learning",
+        "reps": 6,
+        "lapses": 1,
+        "stability": 16.24,
+        "difficulty": 5.35,
+        "intervalDays": 0.007,
+        "dueAt": 1775825545488,
+        "lastReviewedAt": 1775824945488
+      }
+    },
+    {
+      "name": "post_mastered_lapse_recovery_2_hard",
+      "wordId": "俯瞰",
+      "prev": {
+        "id": "俯瞰",
+        "status": "learning",
+        "reps": 6,
+        "lapses": 1,
+        "stability": 16.24,
+        "difficulty": 5.35,
+        "intervalDays": 0.007,
+        "dueAt": 1775825545488,
+        "lastReviewedAt": 1775824945488
+      },
+      "rating": "hard",
+      "now": 1775825545488,
+      "expected": {
+        "id": "俯瞰",
+        "status": "review",
+        "reps": 7,
+        "lapses": 1,
+        "stability": 20.77,
+        "difficulty": 5.7,
+        "intervalDays": 20.771,
+        "dueAt": 1777620156432,
+        "lastReviewedAt": 1775825545488
+      }
+    },
+    {
+      "name": "post_mastered_lapse_recovery_3_good",
+      "wordId": "俯瞰",
+      "prev": {
+        "id": "俯瞰",
+        "status": "review",
+        "reps": 7,
+        "lapses": 1,
+        "stability": 20.77,
+        "difficulty": 5.7,
+        "intervalDays": 20.771,
+        "dueAt": 1777620156432,
+        "lastReviewedAt": 1775825545488
+      },
+      "rating": "good",
+      "now": 1777620156432,
+      "expected": {
+        "id": "俯瞰",
+        "status": "mastered",
+        "reps": 8,
+        "lapses": 1,
+        "stability": 40.28,
+        "difficulty": 5.55,
+        "intervalDays": 40.283,
+        "dueAt": 1781100643488,
+        "lastReviewedAt": 1777620156432
+      }
+    },
+    {
+      "name": "post_mastered_lapse_recovery_4_easy",
+      "wordId": "俯瞰",
+      "prev": {
+        "id": "俯瞰",
+        "status": "mastered",
+        "reps": 8,
+        "lapses": 1,
+        "stability": 40.28,
+        "difficulty": 5.55,
+        "intervalDays": 40.283,
+        "dueAt": 1781100643488,
+        "lastReviewedAt": 1777620156432
+      },
+      "rating": "easy",
+      "now": 1781100643488,
+      "expected": {
+        "id": "俯瞰",
+        "status": "mastered",
+        "reps": 9,
+        "lapses": 1,
+        "stability": 112.54,
+        "difficulty": 5.05,
+        "intervalDays": 112.542,
+        "dueAt": 1790824299936,
+        "lastReviewedAt": 1781100643488
+      }
+    },
+    {
+      "name": "easy_floor_step_1",
+      "wordId": "透明",
+      "prev": null,
+      "rating": "easy",
+      "now": 1766894401000,
+      "expected": {
+        "id": "透明",
+        "status": "review",
+        "reps": 1,
+        "lapses": 0,
+        "stability": 4.0,
+        "difficulty": 3.5,
+        "intervalDays": 4.0,
+        "dueAt": 1767240001000,
+        "lastReviewedAt": 1766894401000
+      }
+    },
+    {
+      "name": "easy_floor_step_2",
+      "wordId": "透明",
+      "prev": {
+        "id": "透明",
+        "status": "review",
+        "reps": 1,
+        "lapses": 0,
+        "stability": 4.0,
+        "difficulty": 3.5,
+        "intervalDays": 4.0,
+        "dueAt": 1767240001000,
+        "lastReviewedAt": 1766894401000
+      },
+      "rating": "easy",
+      "now": 1767240001000,
+      "expected": {
+        "id": "透明",
+        "status": "review",
+        "reps": 2,
+        "lapses": 0,
+        "stability": 12.16,
+        "difficulty": 3.0,
+        "intervalDays": 12.16,
+        "dueAt": 1768290625000,
+        "lastReviewedAt": 1767240001000
+      }
+    },
+    {
+      "name": "easy_floor_step_3",
+      "wordId": "透明",
+      "prev": {
+        "id": "透明",
+        "status": "review",
+        "reps": 2,
+        "lapses": 0,
+        "stability": 12.16,
+        "difficulty": 3.0,
+        "intervalDays": 12.16,
+        "dueAt": 1768290625000,
+        "lastReviewedAt": 1767240001000
+      },
+      "rating": "easy",
+      "now": 1768290625000,
+      "expected": {
+        "id": "透明",
+        "status": "mastered",
+        "reps": 3,
+        "lapses": 0,
+        "stability": 37.7,
+        "difficulty": 2.5,
+        "intervalDays": 37.696,
+        "dueAt": 1771547559400,
+        "lastReviewedAt": 1768290625000
+      }
+    },
+    {
+      "name": "easy_floor_step_4",
+      "wordId": "透明",
+      "prev": {
+        "id": "透明",
+        "status": "mastered",
+        "reps": 3,
+        "lapses": 0,
+        "stability": 37.7,
+        "difficulty": 2.5,
+        "intervalDays": 37.696,
+        "dueAt": 1771547559400,
+        "lastReviewedAt": 1768290625000
+      },
+      "rating": "easy",
+      "now": 1771547559400,
+      "expected": {
+        "id": "透明",
+        "status": "mastered",
+        "reps": 4,
+        "lapses": 0,
+        "stability": 119.13,
+        "difficulty": 2.0,
+        "intervalDays": 119.132,
+        "dueAt": 1781840564200,
+        "lastReviewedAt": 1771547559400
+      }
+    },
+    {
+      "name": "easy_floor_step_5",
+      "wordId": "透明",
+      "prev": {
+        "id": "透明",
+        "status": "mastered",
+        "reps": 4,
+        "lapses": 0,
+        "stability": 119.13,
+        "difficulty": 2.0,
+        "intervalDays": 119.132,
+        "dueAt": 1781840564200,
+        "lastReviewedAt": 1771547559400
+      },
+      "rating": "easy",
+      "now": 1781840564200,
+      "expected": {
+        "id": "透明",
+        "status": "mastered",
+        "reps": 5,
+        "lapses": 0,
+        "stability": 383.6,
+        "difficulty": 1.5,
+        "intervalDays": 383.599,
+        "dueAt": 1814983483240,
+        "lastReviewedAt": 1781840564200
+      }
+    },
+    {
+      "name": "easy_floor_step_6",
+      "wordId": "透明",
+      "prev": {
+        "id": "透明",
+        "status": "mastered",
+        "reps": 5,
+        "lapses": 0,
+        "stability": 383.6,
+        "difficulty": 1.5,
+        "intervalDays": 383.599,
+        "dueAt": 1814983483240,
+        "lastReviewedAt": 1781840564200
+      },
+      "rating": "easy",
+      "now": 1814983483240,
+      "expected": {
+        "id": "透明",
+        "status": "mastered",
+        "reps": 6,
+        "lapses": 0,
+        "stability": 1258.21,
+        "difficulty": 1.0,
+        "intervalDays": 1258.208,
+        "dueAt": 1923692654440,
+        "lastReviewedAt": 1814983483240
+      }
+    },
+    {
+      "name": "easy_floor_step_7",
+      "wordId": "透明",
+      "prev": {
+        "id": "透明",
+        "status": "mastered",
+        "reps": 6,
+        "lapses": 0,
+        "stability": 1258.21,
+        "difficulty": 1.0,
+        "intervalDays": 1258.208,
+        "dueAt": 1923692654440,
+        "lastReviewedAt": 1814983483240
+      },
+      "rating": "easy",
+      "now": 1923692654440,
+      "expected": {
+        "id": "透明",
+        "status": "mastered",
+        "reps": 7,
+        "lapses": 0,
+        "stability": 4126.93,
+        "difficulty": 1.0,
+        "intervalDays": 4126.929,
+        "dueAt": 2280259302760,
+        "lastReviewedAt": 1923692654440
+      }
+    },
+    {
+      "name": "easy_floor_step_8",
+      "wordId": "透明",
+      "prev": {
+        "id": "透明",
+        "status": "mastered",
+        "reps": 7,
+        "lapses": 0,
+        "stability": 4126.93,
+        "difficulty": 1.0,
+        "intervalDays": 4126.929,
+        "dueAt": 2280259302760,
+        "lastReviewedAt": 1923692654440
+      },
+      "rating": "easy",
+      "now": 2280259302760,
+      "expected": {
+        "id": "透明",
+        "status": "mastered",
+        "reps": 8,
+        "lapses": 0,
+        "stability": 13536.33,
+        "difficulty": 1.0,
+        "intervalDays": 13536.33,
+        "dueAt": 3449798249320,
+        "lastReviewedAt": 2280259302760
+      }
+    },
+    {
+      "name": "again_ceiling_step_1",
+      "wordId": "鸟瞰",
+      "prev": {
+        "id": "鸟瞰",
+        "status": "review",
+        "reps": 1,
+        "lapses": 0,
+        "stability": 1.5,
+        "difficulty": 5.0,
+        "intervalDays": 1.5,
+        "dueAt": 1767024000000,
+        "lastReviewedAt": 1766894400000
+      },
+      "rating": "again",
+      "now": 1767024000000,
+      "expected": {
+        "id": "鸟瞰",
+        "status": "learning",
+        "reps": 1,
+        "lapses": 1,
+        "stability": 0.45,
+        "difficulty": 6.1,
+        "intervalDays": 0.007,
+        "dueAt": 1767024600000,
+        "lastReviewedAt": 1767024000000
+      }
+    },
+    {
+      "name": "again_ceiling_step_2",
+      "wordId": "鸟瞰",
+      "prev": {
+        "id": "鸟瞰",
+        "status": "learning",
+        "reps": 1,
+        "lapses": 1,
+        "stability": 0.45,
+        "difficulty": 6.1,
+        "intervalDays": 0.007,
+        "dueAt": 1767024600000,
+        "lastReviewedAt": 1767024000000
+      },
+      "rating": "again",
+      "now": 1767024600000,
+      "expected": {
+        "id": "鸟瞰",
+        "status": "learning",
+        "reps": 1,
+        "lapses": 2,
+        "stability": 0.3,
+        "difficulty": 7.2,
+        "intervalDays": 0.007,
+        "dueAt": 1767025200000,
+        "lastReviewedAt": 1767024600000
+      }
+    },
+    {
+      "name": "again_ceiling_step_3",
+      "wordId": "鸟瞰",
+      "prev": {
+        "id": "鸟瞰",
+        "status": "learning",
+        "reps": 1,
+        "lapses": 2,
+        "stability": 0.3,
+        "difficulty": 7.2,
+        "intervalDays": 0.007,
+        "dueAt": 1767025200000,
+        "lastReviewedAt": 1767024600000
+      },
+      "rating": "again",
+      "now": 1767025200000,
+      "expected": {
+        "id": "鸟瞰",
+        "status": "learning",
+        "reps": 1,
+        "lapses": 3,
+        "stability": 0.3,
+        "difficulty": 8.3,
+        "intervalDays": 0.007,
+        "dueAt": 1767025800000,
+        "lastReviewedAt": 1767025200000
+      }
+    },
+    {
+      "name": "again_ceiling_step_4",
+      "wordId": "鸟瞰",
+      "prev": {
+        "id": "鸟瞰",
+        "status": "learning",
+        "reps": 1,
+        "lapses": 3,
+        "stability": 0.3,
+        "difficulty": 8.3,
+        "intervalDays": 0.007,
+        "dueAt": 1767025800000,
+        "lastReviewedAt": 1767025200000
+      },
+      "rating": "again",
+      "now": 1767025800000,
+      "expected": {
+        "id": "鸟瞰",
+        "status": "learning",
+        "reps": 1,
+        "lapses": 4,
+        "stability": 0.3,
+        "difficulty": 9.4,
+        "intervalDays": 0.007,
+        "dueAt": 1767026400000,
+        "lastReviewedAt": 1767025800000
+      }
+    },
+    {
+      "name": "again_ceiling_step_5",
+      "wordId": "鸟瞰",
+      "prev": {
+        "id": "鸟瞰",
+        "status": "learning",
+        "reps": 1,
+        "lapses": 4,
+        "stability": 0.3,
+        "difficulty": 9.4,
+        "intervalDays": 0.007,
+        "dueAt": 1767026400000,
+        "lastReviewedAt": 1767025800000
+      },
+      "rating": "again",
+      "now": 1767026400000,
+      "expected": {
+        "id": "鸟瞰",
+        "status": "learning",
+        "reps": 1,
+        "lapses": 5,
+        "stability": 0.3,
+        "difficulty": 10.0,
+        "intervalDays": 0.007,
+        "dueAt": 1767027000000,
+        "lastReviewedAt": 1767026400000
+      }
+    },
+    {
+      "name": "again_ceiling_step_6",
+      "wordId": "鸟瞰",
+      "prev": {
+        "id": "鸟瞰",
+        "status": "learning",
+        "reps": 1,
+        "lapses": 5,
+        "stability": 0.3,
+        "difficulty": 10.0,
+        "intervalDays": 0.007,
+        "dueAt": 1767027000000,
+        "lastReviewedAt": 1767026400000
+      },
+      "rating": "again",
+      "now": 1767027000000,
+      "expected": {
+        "id": "鸟瞰",
+        "status": "learning",
+        "reps": 1,
+        "lapses": 6,
+        "stability": 0.3,
+        "difficulty": 10.0,
+        "intervalDays": 0.007,
+        "dueAt": 1767027600000,
+        "lastReviewedAt": 1767027000000
+      }
+    },
+    {
+      "name": "hard_progression_step_1",
+      "wordId": "贪污",
+      "prev": null,
+      "rating": "hard",
+      "now": 1766894405000,
+      "expected": {
+        "id": "贪污",
+        "status": "learning",
+        "reps": 1,
+        "lapses": 0,
+        "stability": 0.5,
+        "difficulty": 6.0,
+        "intervalDays": 0.5,
+        "dueAt": 1766937605000,
+        "lastReviewedAt": 1766894405000
+      }
+    },
+    {
+      "name": "hard_progression_step_2",
+      "wordId": "贪污",
+      "prev": {
+        "id": "贪污",
+        "status": "learning",
+        "reps": 1,
+        "lapses": 0,
+        "stability": 0.5,
+        "difficulty": 6.0,
+        "intervalDays": 0.5,
+        "dueAt": 1766937605000,
+        "lastReviewedAt": 1766894405000
+      },
+      "rating": "hard",
+      "now": 1766937605000,
+      "expected": {
+        "id": "贪污",
+        "status": "review",
+        "reps": 2,
+        "lapses": 0,
+        "stability": 0.75,
+        "difficulty": 6.35,
+        "intervalDays": 0.75,
+        "dueAt": 1767002405000,
+        "lastReviewedAt": 1766937605000
+      }
+    },
+    {
+      "name": "hard_progression_step_3",
+      "wordId": "贪污",
+      "prev": {
+        "id": "贪污",
+        "status": "review",
+        "reps": 2,
+        "lapses": 0,
+        "stability": 0.75,
+        "difficulty": 6.35,
+        "intervalDays": 0.75,
+        "dueAt": 1767002405000,
+        "lastReviewedAt": 1766937605000
+      },
+      "rating": "hard",
+      "now": 1767002405000,
+      "expected": {
+        "id": "贪污",
+        "status": "review",
+        "reps": 3,
+        "lapses": 0,
+        "stability": 0.94,
+        "difficulty": 6.7,
+        "intervalDays": 0.937,
+        "dueAt": 1767083340200,
+        "lastReviewedAt": 1767002405000
+      }
+    },
+    {
+      "name": "hard_progression_step_4",
+      "wordId": "贪污",
+      "prev": {
+        "id": "贪污",
+        "status": "review",
+        "reps": 3,
+        "lapses": 0,
+        "stability": 0.94,
+        "difficulty": 6.7,
+        "intervalDays": 0.937,
+        "dueAt": 1767083340200,
+        "lastReviewedAt": 1767002405000
+      },
+      "rating": "hard",
+      "now": 1767083340200,
+      "expected": {
+        "id": "贪污",
+        "status": "review",
+        "reps": 4,
+        "lapses": 0,
+        "stability": 1.16,
+        "difficulty": 7.05,
+        "intervalDays": 1.164,
+        "dueAt": 1767183926216,
+        "lastReviewedAt": 1767083340200
+      }
+    },
+    {
+      "name": "hard_progression_step_5",
+      "wordId": "贪污",
+      "prev": {
+        "id": "贪污",
+        "status": "review",
+        "reps": 4,
+        "lapses": 0,
+        "stability": 1.16,
+        "difficulty": 7.05,
+        "intervalDays": 1.164,
+        "dueAt": 1767183926216,
+        "lastReviewedAt": 1767083340200
+      },
+      "rating": "hard",
+      "now": 1767183926216,
+      "expected": {
+        "id": "贪污",
+        "status": "review",
+        "reps": 5,
+        "lapses": 0,
+        "stability": 1.42,
+        "difficulty": 7.4,
+        "intervalDays": 1.424,
+        "dueAt": 1767307001288,
+        "lastReviewedAt": 1767183926216
+      }
+    }
+  ]
+}

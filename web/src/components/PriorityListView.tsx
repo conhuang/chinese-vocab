@@ -1,0 +1,240 @@
+import React, { useMemo, useState } from 'react';
+import type { SrsStore, VocabDataset, VocabWord } from '../types';
+import { PinyinDisplay } from '../lib/pinyin';
+import { getCardStatus, isCardDue } from '../lib/srs';
+
+interface PriorityListViewProps {
+  dataset: VocabDataset;
+  srs: SrsStore;
+  eink: boolean;
+  onInspectWord: (wordId: string) => void;
+}
+
+const PAGE_SIZE = 20;
+
+export const PriorityListView: React.FC<PriorityListViewProps> = ({
+  dataset,
+  srs,
+  eink,
+  onInspectWord,
+}) => {
+  const [query, setQuery] = useState('');
+  const [tierFilter, setTierFilter] = useState<number>(0);
+  const [bookFilter, setBookFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [page, setPage] = useState(1);
+
+  const clusterNameMap = useMemo(
+    () => new Map(dataset.semanticClusters.map((c) => [c.id, c.zhName])),
+    [dataset.semanticClusters]
+  );
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return dataset.words.filter((w) => {
+      if (tierFilter > 0 && w.priorityTier !== tierFilter) return false;
+      if (bookFilter !== 'all' && w.book !== bookFilter) return false;
+      const st = srs[w.id];
+      const status = getCardStatus(st);
+      if (statusFilter === 'new' && status !== 'new') return false;
+      if (statusFilter === 'due' && !isCardDue(st)) return false;
+      if (statusFilter === 'studied' && status === 'new') return false;
+      if (statusFilter === 'mastered' && status !== 'mastered') return false;
+      if (statusFilter === 'pending_ai' && w.enrichmentStatus !== 'pending' && w.enrichmentStatus !== 'enriching') {
+        return false;
+      }
+      if (statusFilter === 'failed_ai' && w.enrichmentStatus !== 'failed') return false;
+
+      if (q) {
+        const dictGloss = w.dictionary?.entries?.[0]?.definitions?.join(' ') ?? '';
+        const hay = `${w.word} ${w.pinyin} ${w.meaning} ${w.contextMeaning} ${dictGloss} ${w.book}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [dataset.words, query, tierFilter, bookFilter, statusFilter, srs]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageWords = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  const getWordPreview = (w: VocabWord) => {
+    if (w.contextMeaning) return w.contextMeaning;
+    if (w.meaning) return w.meaning;
+    const firstDict = w.dictionary?.entries?.[0]?.definitions?.[0];
+    if (firstDict) return firstDict;
+    return w.enrichmentStatus === 'failed'
+      ? 'AI enrichment failed'
+      : 'Pending AI enrichment…';
+  };
+
+  return (
+    <div className="list-view">
+      <div className="card filter-panel">
+        <div className="filter-top">
+          <input
+            type="search"
+            className="search-input"
+            placeholder="Search Chinese, pinyin, or English meaning…"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
+          />
+          <select
+            className="select-input"
+            value={bookFilter}
+            onChange={(e) => {
+              setBookFilter(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Filter by book"
+          >
+            <option value="all">All Sources ({dataset.books.length})</option>
+            {dataset.books.map((b) => (
+              <option key={b.name} value={b.name}>
+                {b.name} ({b.count})
+              </option>
+            ))}
+          </select>
+          <select
+            className="select-input"
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Filter by status"
+          >
+            <option value="all">All Status</option>
+            <option value="new">New Only</option>
+            <option value="due">Due Now</option>
+            <option value="studied">Studied</option>
+            <option value="mastered">Mastered</option>
+            <option value="pending_ai">Pending AI Enrichment</option>
+            <option value="failed_ai">Failed AI Enrichment</option>
+          </select>
+        </div>
+
+        <div className="tier-filter-row">
+          <button
+            type="button"
+            className={`scope-pill ${tierFilter === 0 ? 'active' : ''}`}
+            onClick={() => {
+              setTierFilter(0);
+              setPage(1);
+            }}
+          >
+            All Tiers ({dataset.words.length})
+          </button>
+          {dataset.tiers.map((t) => (
+            <button
+              key={t.tier}
+              type="button"
+              className={`scope-pill ${tierFilter === t.tier ? 'active' : ''}`}
+              onClick={() => {
+                setTierFilter(t.tier);
+                setPage(1);
+              }}
+            >
+              T{t.tier} {t.label} ({dataset.stats.tierCounts[String(t.tier)] ?? 0})
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="list-header-bar">
+          <span>
+            Showing <strong>{pageWords.length}</strong> of <strong>{filtered.length}</strong> words
+            (ranked by Priority Score)
+          </span>
+          <div className="pagination">
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              ← Prev
+            </button>
+            <span className="page-indicator">
+              Page {safePage} / {totalPages}
+            </span>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              Next →
+            </button>
+          </div>
+        </div>
+
+        <div className="word-table">
+          {pageWords.map((w) => (
+            <button
+              key={w.id}
+              type="button"
+              className="word-row"
+              onClick={() => onInspectWord(w.id)}
+            >
+              <div className="word-row-left">
+                <span className="rank-num">#{w.priorityRank}</span>
+                <span className={`dot dot-${getCardStatus(srs[w.id])}`} />
+                <span className="zh-row-word">{w.word}</span>
+                <PinyinDisplay syllables={w.syllables} eink={eink} className="row-pinyin" />
+              </div>
+              <div className="word-row-mid">
+                <span>{getWordPreview(w)}</span>
+              </div>
+              <div className="word-row-right">
+                {(w.enrichmentStatus === 'pending' || w.enrichmentStatus === 'enriching') && (
+                  <span className="badge enrich-pending-badge hide-mobile">Pending</span>
+                )}
+                {w.enrichmentStatus === 'failed' && (
+                  <span className="badge enrich-failed-badge hide-mobile">Failed</span>
+                )}
+                {clusterNameMap.get(w.clusterId) && (
+                  <span className="badge neutral-badge hide-mobile">
+                    {clusterNameMap.get(w.clusterId)}
+                  </span>
+                )}
+                <span className={`badge tier-badge tier-${w.priorityTier}`}>
+                  T{w.priorityTier}
+                </span>
+                <span className="score-num">{w.priorityScore}</span>
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {totalPages > 1 && (
+          <div className="list-footer-bar">
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              ← Prev Page
+            </button>
+            <span className="page-indicator">
+              Page {safePage} / {totalPages}
+            </span>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              Next Page →
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

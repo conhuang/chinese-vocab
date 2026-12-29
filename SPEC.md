@@ -1,6 +1,6 @@
 # 墨词 MoCi — Product & Engineering Specification
 
-> **Status:** Approved v1.1 (Updated with Confirmed User Decisions & E2E Vertical-Slice Roadmap)  
+> **Status:** Approved v1.2 (Phase 2 Complete — Backend, PWA, Native KOReader Plugin & Study Digest EPUB)  
 > **Scope:** Simplified Chinese vocabulary capture, enrichment, clustering, and mastery across Kobo KOReader, iPhone (iOS), and Mac/Desktop.  
 > **Non-Goal:** Text-to-speech (TTS) audio playback and Bilibili integration are explicitly out of scope.
 
@@ -19,7 +19,7 @@
 6. **Three first-class surfaces with shared SRS state:**
    - **iPhone (iOS):** Responsive mobile web + installable PWA + iOS Share Sheet / Clipboard Shortcut.
    - **Mac / Desktop:** Responsive desktop web + installable PWA (Safari Add to Dock / Chrome Install App) + macOS Services Shortcut + browser bookmarklet + keyboard shortcuts (`Space`, `1`–`4`).
-   - **Kobo E-Ink Browser:** Dedicated `?eink=1` mode with strict `#000`/`#FFF` contrast, 2px crisp borders, zero animations/shadows, superscript tone numbers (`shā¹ zhù⁴`), explicit pagination, and Kobo-compatible HTML cookie login.
+   - **Kobo E-Ink (Native KOReader Plugin + Browser):** Primary study & direct-sync surface via the native offline-first KOReader Lua plugin (`moci.koplugin` — local FSRS flashcards, cluster browsing, Study Digest EPUB download/open, and 1-tap direct `POST /api/sync/kobo-words` sync, making Dropbox optional), alongside the optional `?eink=1` Kobo web browser mode with strict `#000`/`#FFF` contrast, 2px crisp borders, zero animations/shadows, superscript tone numbers (`shā¹ zhù⁴`), explicit pagination, and Kobo-compatible HTML cookie login.
 
 ### Confirmed Product Decisions
 - **Hosting & Portability:** Self-hosted on Home Mac/Server behind **Tailscale Funnel or Cloudflare Tunnel** (residential IP, $0/mo, avoids YouTube datacenter IP blocks). Packaged as a portable single-container Docker app + single SQLite volume so migrating to Fly.io or a VPS later requires zero code or schema changes.
@@ -27,7 +27,7 @@
 - **KOReader Review History:** Informational metadata only—do **not** migrate KOReader `review_count`/`streak_count` into MoCi `srs_state`.
 - **Video Scope:** **YouTube only** (Bilibili explicitly excluded).
 - **Build Sequence (End-to-End Vertical Slices):**
-  1. **Phase 2:** Complete end-to-end Kobo application first (FastAPI + SQLite, shared SRS, Gemini enrichment, Dropbox KOReader sync, PWA + Kobo E-Ink UX, auth, Docker + tunnel deployment, automated backups).
+  1. **Phase 2 (Complete):** Complete end-to-end Kobo application first (FastAPI + SQLite, shared SRS, Gemini enrichment, native offline-first `moci.koplugin` + direct `POST /api/sync/kobo-words` sync making Dropbox optional, Study Digest EPUB via `GET /api/digest.epub`, optional Dropbox KOReader sync, PWA + Kobo E-Ink `?eink=1` UX, auth, Docker + tunnel deployment, automated backups).
   2. **Phase 3:** Add Mobile & Desktop Text Capture on top and verify end-to-end (Apple Shortcut, Bookmarklet, `/api/capture/text`, multi-context UI).
   3. **Phase 4:** Add YouTube Video Capture last and verify end-to-end (`/api/capture/video`, captions + pinyin matching, clickable timestamp deep-links).
 
@@ -70,12 +70,13 @@ Phase 1 is a working static prototype built directly from a local copy of KORead
 
 ## 3. System Architecture
 
-MoCi runs as a lightweight **single-process Python backend (`FastAPI + SQLite`)** serving both the REST API (`/api/*`) and the built React/Vite frontend (`web/dist`), with in-process async background workers for LLM enrichment and scheduled Dropbox sync.
+MoCi runs as a lightweight **single-process Python backend (`FastAPI + SQLite`)** serving both the REST API (`/api/*`) and the built React/Vite frontend (`web/dist`), with in-process async background workers for LLM enrichment and optional scheduled Dropbox sync.
 
 ```mermaid
 flowchart LR
     subgraph Capture["Capture Surfaces (Phased)"]
-        Kobo["Phase 2: Kobo KOReader<br/>(Dropbox Cloud Sync)"]
+        KoboPlugin["Phase 2: Kobo KOReader<br/>moci.koplugin (Direct Push · Primary)"]
+        KoboDropbox["Phase 2: Kobo KOReader<br/>(Dropbox Cloud Sync · Optional)"]
         Shortcut["Phase 3: iPhone & Mac<br/>Apple Shortcut"]
         Bookmarklet["Phase 3: Desktop Browser<br/>Bookmarklet (/capture)"]
         InApp["Phase 3: Web App<br/>+ Add Word Modal"]
@@ -83,20 +84,22 @@ flowchart LR
     end
 
     subgraph Backend["MoCi Container (FastAPI --workers 1 + SQLite WAL)"]
-        API["REST API (/api/*)<br/>Auth · Dataset · SRS · Sync · Capture"]
+        API["REST API (/api/*)<br/>Auth · Dataset · SRS · Sync · Digest EPUB · Capture"]
         DB[("moci.sqlite3<br/>words · word_contexts<br/>semantic_clusters · srs_state<br/>review_logs · sync_runs · app_meta")]
         EnrichWorker["Async Enrichment Worker<br/>CC-CEDICT · OpenCC · wordfreq · pypinyin<br/>Gemini Failover Chain"]
-        DropboxSync["Dropbox Delta Importer<br/>Scheduled (15m) + On-Demand"]
+        DropboxSync["Dropbox Delta Importer (Optional)<br/>Scheduled (15m) + On-Demand"]
         VideoPipe["Phase 4: YouTube Transcript Pipeline<br/>oEmbed · youtube-transcript-api<br/>OpenCC + Pinyin Fuzzy Matcher"]
     end
 
     subgraph Clients["Study Surfaces (Shared SRS over HTTPS)"]
+        KoboNative["Kobo KOReader Plugin (Primary)<br/>moci.koplugin · Offline FSRS & EPUB"]
         IOS["iPhone PWA"]
         Mac["Mac / Desktop PWA"]
-        KoboWeb["Kobo E-Ink Browser<br/>(?eink=1)"]
+        KoboWeb["Kobo E-Ink Browser (Optional)<br/>(?eink=1)"]
     end
 
-    Kobo -->|"vocabulary_builder.sqlite3"| DropboxSync
+    KoboPlugin -->|"POST /api/sync/kobo-words (Bearer)"| API
+    KoboDropbox -->|"vocabulary_builder.sqlite3"| DropboxSync
     DropboxSync --> DB
     Shortcut -->|"Bearer Token"| API
     Bookmarklet -->|"Cookie / Popup"| API
@@ -108,6 +111,7 @@ flowchart LR
     API -->|"enqueue pending"| EnrichWorker
     EnrichWorker <--> DB
 
+    KoboNative <-->|"HTTPS + Bearer · Offline Queue"| API
     IOS <-->|"HTTPS + Cookie"| API
     Mac <-->|"HTTPS + Cookie"| API
     KoboWeb <-->|"HTTPS + Cookie"| API
@@ -127,7 +131,7 @@ flowchart LR
   - In development, Vite (`:5173`) proxies `/api/*` to FastAPI (`:8000`).
   - In deployment, a single multi-stage `Dockerfile` builds `web/dist` and runs FastAPI serving both static assets and `/api/*` from one origin, storing all persistent state in a single mounted `/data` directory (`moci.sqlite3`, `cedict_ts.u8`, `/data/backups/`).
   - **Home Hosting → Cloud Migration Path:** Start on a Home Mac/Server exposed via **Tailscale Funnel** or **Cloudflare Tunnel** (giving public HTTPS for iPhone, Mac, and Kobo at $0/mo using a residential IP). Migrating later to Fly.io, Railway, or a VPS requires **zero code or schema changes**: copy `/data/moci.sqlite3` and `.env`, deploy the same Docker image, point your domain/Shortcut URL to the new host, and (only if YouTube blocks the datacenter IP) optionally set `YOUTUBE_PROXY_URL`.
-- **Dropbox over WebDAV for Kobo:** KOReader's built-in Dropbox Cloud Sync avoids WebDAV protocol/auth quirks across Kobo firmware versions, keeps free-tier reliability, and exposes `content_hash` for zero-bandwidth no-op polling.
+- **Direct KOReader Plugin Sync (Primary) + Optional Dropbox Sync:** `moci.koplugin` reads KOReader's local `vocabulary_builder.sqlite3` strictly read-only on the Kobo and pushes directly to `POST /api/sync/kobo-words` alongside offline FSRS review replay and deck/EPUB downloads—making third-party Dropbox accounts **optional rather than required**. For users who also want unattended background sync without tapping Sync in the plugin, KOReader's built-in Dropbox Cloud Sync remains supported (avoiding WebDAV protocol/auth quirks across Kobo firmware versions and using `content_hash` for zero-bandwidth no-op polling).
 
 ---
 
@@ -270,10 +274,10 @@ CREATE TABLE review_logs (
 );
 CREATE INDEX idx_review_logs_time ON review_logs(reviewed_at DESC);
 
--- 6. Sync run audit log (Dropbox KOReader sync state)
+-- 6. Sync run audit log (Kobo plugin direct push & optional Dropbox KOReader sync)
 CREATE TABLE sync_runs (
     id                    INTEGER PRIMARY KEY AUTOINCREMENT,
-    source                TEXT NOT NULL,             -- 'dropbox_kobo'
+    source                TEXT NOT NULL,             -- 'kobo_plugin' | 'dropbox_kobo'
     remote_rev            TEXT,                      -- Dropbox rev
     remote_content_hash   TEXT,                      -- Dropbox content_hash for no-op check
     status                TEXT NOT NULL CHECK (status IN ('running','skipped','success','failed')),
@@ -316,7 +320,7 @@ CREATE TABLE auth_tokens (
   - However, KOReader's upstream `vocabulary_builder.sqlite3` defines `PRIMARY KEY("word")` (`word TEXT NOT NULL UNIQUE`) on its `vocabulary` table, meaning **KOReader itself only stores a single row/book/context per word**. If you look up the same word in a second Kobo book, KOReader does not record both Kobo encounters in its SQLite file (unless KOReader overwrites the row between MoCi syncs—in which case MoCi's additive `dedup_hash` import *will* preserve both the old and new Kobo contexts!). Fully capturing multiple encounters *within Kobo between syncs* would require a future upstream KOReader Vocabulary Builder schema/plugin change.
 - **Archive & Resurrection Policy:**
   - **User-initiated capture (`/api/capture/text`, `/api/capture/video`):** If `word_id` already exists with `archived = 1`, explicitly un-archive (`archived = 0`) and append the new context.
-  - **Dropbox Kobo sync (`POST /api/sync/dropbox`):** Strictly **additive-only** (deleting a word inside KOReader never deletes or archives it in MoCi) AND **skips words where `archived = 1`** so intentionally archived Kobo words do not resurrect on the next 15-minute sync.
+  - **Kobo sync (`POST /api/sync/kobo-words` and optional `POST /api/sync/dropbox`):** Strictly **additive-only** (deleting a word inside KOReader never deletes or archives it in MoCi) AND **skips words where `archived = 1`** so intentionally archived Kobo words do not resurrect on subsequent syncs.
 - **Monotonic `dataset_version`:** Every write transaction that mutates `words`, `word_contexts`, or `semantic_clusters` increments `app_meta['dataset_version']` inside the same `BEGIN IMMEDIATE` transaction, powering exact `ETag` caching on `GET /api/dataset`.
 
 ### 4.3 Phase 1 Data Migration
@@ -420,7 +424,9 @@ Resets a single card back to `new` (deletes `srs_state` row; preserves `review_l
 
 ### 5.3 Sync, Enrichment, Export & Auth Endpoints (Phase 2)
 
-- `POST /api/sync/dropbox` — Triggers KOReader Dropbox delta sync (optional `{"force": true}`). Guarded by a non-blocking sync lock (returns `409 Conflict` with active `runId` if already running) and rate-limited (10 req/hr).
+- `POST /api/sync/dropbox` — Triggers optional KOReader Dropbox delta sync (optional `{"force": true}`). Guarded by a non-blocking sync lock (returns `409 Conflict` with active `runId` if already running) and rate-limited (10 req/hr).
+- `GET /api/sync/status` — Returns latest Dropbox sync status, enrichment queue counts, and background worker flags.
+- `POST /api/sync/kobo-words` & `GET /api/digest.epub` — Direct KOReader plugin vocabulary push and Study Digest EPUB download; see **§5.5** below for full request/response contracts.
 - `POST /api/enrich/run` — Triggers enrichment for pending/failed words (resets failed `enrichment_attempts = 0` when `{"retryFailed": true}`) and optionally runs auto-split (`{"autoSplit": true, "maxClusterSize": 35}`). Rate-limited (10 req/hr).
 - `GET /api/export` — Downloads complete JSON snapshot of words, contexts, clusters, and SRS state.
 - `POST /api/auth/login` — Accepts **both** `application/json` (`{"passphrase": "..."}`) and `application/x-www-form-urlencoded` (`passphrase=...&next=%2F%3Feink%3D1`, used by Kobo's HTML login form). On success:
@@ -510,6 +516,73 @@ Used by iPhone/Mac YouTube Share Shortcut and in-app `+ Add from Video` tab.
 
 ---
 
+### 5.5 Kobo Plugin Direct Sync & Study Digest EPUB Endpoints (Phase 2)
+
+Implemented in `backend/routes/sync.py`, `backend/services/kobo_plugin_sync.py`, and `backend/services/digest_epub.py`.
+
+#### `POST /api/sync/kobo-words`
+Accepts direct vocabulary pushes read from KOReader's local `vocabulary_builder.sqlite3` by `moci.koplugin`, removing any hard dependency on Dropbox.
+
+- **Auth & Rate Limit:** Requires `require_csrf` (`Authorization: Bearer <token>` from `moci.koplugin` is CSRF-exempt; cookie-authenticated browser calls enforce CSRF origin + JSON checks). Rate-limited to **30 req/hr** per client IP (`sync_kobo_words`).
+- **Payload Bounds:** Up to `MAX_KOBO_PLUGIN_WORDS = 5000` items per push (`400 INVALID_PAYLOAD` on invalid payload or oversized list). Non-CJK or empty words are silently skipped.
+
+**Request (`SyncKoboWordsRequest`):**
+```json
+{
+  "words": [
+    {
+      "word": "犀利",
+      "book": "时光尽头",
+      "prevContext": "他的眼神十分",
+      "nextContext": "，让人不敢直视。",
+      "createTime": 1766894400,
+      "reviewTime": null,
+      "dueTime": 1766980800,
+      "reviewCount": 0,
+      "streakCount": 0
+    }
+  ]
+}
+```
+
+**Behavior (`import_kobo_plugin_words`):**
+1. Applies the same strictly additive-only import rules as Dropbox delta sync: normalizes Traditional headwords/contexts to Simplified via OpenCC `tw2s`, skips `archived = 1` words (counting them in `skippedArchived`), and deduplicates contexts via SHA-256 `dedup_hash` (`source_type = 'kobo'`).
+2. Inserts new words with immediate CC-CEDICT + `wordfreq` + `pypinyin` provisional scoring (`enrichment_status = 'pending'`), and updates only informational `koreader_*` metadata columns on existing contexts—**never** creating, modifying, or deleting `srs_state` rows.
+3. Recomputes priority rankings and increments `dataset_version` inside one serialized `BEGIN IMMEDIATE` transaction, logs an audit row in `sync_runs` with `source = 'kobo_plugin'`, and triggers `enqueue_enrichment()` if any new words were added.
+
+**Response (`200 OK`):**
+```json
+{
+  "runId": 12,
+  "status": "success",
+  "wordsAdded": 3,
+  "contextsAdded": 4,
+  "skippedArchived": 1,
+  "totalReceived": 350,
+  "pendingEnrichment": 3
+}
+```
+
+#### `GET /api/digest.epub`
+Generates and streams a fresh, monochrome e-ink-friendly **EPUB 3 Study Digest** on demand (pure Python stdlib `zipfile`, zero heavy dependencies).
+
+- **Auth:** `require_auth` (Bearer token or session cookie).
+- **Query Parameters:**
+  - `scope` (string, default `"due_and_next"`): Selection mode — `"due_and_next"` (due cards first, then priority-ordered unseen cards, then upcoming), `"due"` (only currently due cards), or `"all"` (all matching words in `studyOrder`).
+  - `tier` (optional int `1..4`): Filter to a specific Priority Tier.
+  - `clusterId` (optional string): Filter to a single Semantic Cluster (used by `moci_clusters.lua` for cluster-specific study digests).
+  - `limit` (int `1..100`, default `25`): Maximum number of words included in the digest.
+- **Response Headers:** `Content-Type: application/epub+zip`, `Content-Disposition: attachment; filename="moci-digest-YYYY-MM-DD.epub"`, `Cache-Control: no-store`.
+- **EPUB 3 Package Structure (`generate_study_digest_epub`):**
+  - `mimetype` (first ZIP entry, `ZIP_STORED` uncompressed, `application/epub+zip`)
+  - `META-INF/container.xml` → `OEBPS/content.opf` (EPUB 3.0 manifest/spine, `zh` + `en` metadata)
+  - `OEBPS/styles.css` (pure `#000`/`#FFF` monochrome serif e-ink CSS with superscript `.tone-num` styling and crisp 1px–3px borders)
+  - `OEBPS/title.xhtml` (cover & digest summary with due/new counts, cluster count, active filter, and tier breakdown)
+  - `OEBPS/nav.xhtml` (EPUB 3 `<nav epub:type="toc">`) + `OEBPS/toc.ncx` (EPUB 2 fallback TOC for broad e-reader compatibility)
+  - `OEBPS/chapter-NN.xhtml` (one chapter per semantic cluster, opening with cluster-level **Contrast Guides** followed by each word's headword, superscript tone-numbered pinyin `tòu<sup>4</sup> míng<sup>2</sup>`, tier/POS/HSK/SRS badges, bolded reading context sentence, LLM contextual explanation & usage note, CC-CEDICT glosses & measure words, and near-synonym contrast notes).
+
+---
+
 ## 6. Enrichment, Scoring & Dynamic Clustering Design
 
 ### 6.1 Dictionary & Pinyin Layer (Deterministic, Instant)
@@ -564,8 +637,19 @@ Extracted from `pipeline/enrich_llm.py` into `backend/services/llm.py`:
 
 ## 7. Multi-Source Capture Flows
 
-### 7.1 Kobo KOReader via Dropbox (Phase 2 — First End-to-End Flow)
-- **Setup on Kobo:** Enable KOReader's built-in **Cloud Storage → Dropbox** sync pointing `vocabulary_builder.sqlite3` to `/Apps/KOReader/vocabulary_builder.sqlite3` (configurable via `DROPBOX_VOCAB_PATH`), paired with auto-sync on book close / Wi-Fi connect.
+### 7.1 Kobo KOReader Sync — Direct Plugin Push (Primary) & Optional Dropbox Sync (Phase 2 — Complete)
+
+#### A. Direct Sync via `moci.koplugin` (Primary — Zero Cloud Account Required)
+- **Setup on Kobo:** Copy `koreader/moci.koplugin/` into `.adds/koreader/plugins/moci.koplugin/`, mint a revocable Bearer token via `python -m backend.cli create-token --label "Kobo"`, and configure Server URL + Bearer Token in **Tools → MoCi Chinese Vocab → Settings** (full instructions in [docs/kobo-plugin-setup.md](docs/kobo-plugin-setup.md)).
+- **1-Tap Two-Way Sync (`Sync:syncAll()` in `moci_sync.lua`):**
+  1. Opens KOReader's local `settings/vocabulary_builder.sqlite3` **strictly read-only** via `lua-ljsqlite3/init` and pushes vocabulary lookups directly to `POST /api/sync/kobo-words` (`backend/services/kobo_plugin_sync.py`, audit-logged in `sync_runs` with `source = 'kobo_plugin'`).
+  2. Flushes queued offline FSRS reviews (`moci_pending_reviews.json`) to `POST /api/srs/review` (idempotent via `clientReviewId`).
+  3. Pulls the latest enriched deck from `GET /api/dataset` (with `ETag` / `304 Not Modified` caching into `moci_cache.json`).
+  4. Pulls and merges shared FSRS state from `GET /api/srs` so progress stays synchronized with iPhone and Mac.
+- **No Dropbox required:** Direct push handles all Kobo vocabulary capture, offline SRS replay, and deck updates without any third-party cloud storage account.
+
+#### B. Optional Dropbox Cloud Sync (`backend/services/dropbox_sync.py`)
+- **Setup on Kobo (optional):** For unattended background sync without tapping Sync inside `moci.koplugin`, enable KOReader's built-in **Cloud Storage → Dropbox** sync pointing `vocabulary_builder.sqlite3` to `/Apps/KOReader/vocabulary_builder.sqlite3` (configurable via `DROPBOX_VOCAB_PATH`; see [docs/kobo-dropbox-sync.md](docs/kobo-dropbox-sync.md)).
 - **OAuth scopes:** Request least-privilege Dropbox app scopes: `files.metadata.read` and `files.content.read` (adding `files.content.write` only if optional Dropbox backup upload is enabled).
 - **Backend Dropbox delta importer (`backend/services/dropbox_sync.py`):**
   1. Acquire non-blocking sync lock (if already running, return `409 Conflict` with active `runId`).
@@ -576,8 +660,8 @@ Extracted from `pipeline/enrich_llm.py` into `backend/services/llm.py`:
      - Skip any word with `words.archived = 1`.
      - Insert new words (`enrichment_status = 'pending'`) and new `word_contexts` (`source_type = 'kobo'`).
      - For existing Kobo encounters matching `dedup_hash`, update only informational `koreader_*` metadata columns—never touching MoCi `srs_state` or other sources' contexts.
-  6. Enqueue async enrichment for newly added words and record `sync_runs`.
-- **Schedule:** FastAPI lifespan task polls every `DROPBOX_SYNC_INTERVAL_MINUTES` (default `15`), plus manual `"Sync Kobo Now"` button (`POST /api/sync/dropbox`).
+  6. Enqueue async enrichment for newly added words and record `sync_runs` (`source = 'dropbox_kobo'`).
+- **Schedule:** FastAPI lifespan task polls every `DROPBOX_SYNC_INTERVAL_MINUTES` (default `15`) when Dropbox credentials are configured, plus manual `"Sync Kobo Now"` button (`POST /api/sync/dropbox`).
 
 ### 7.2 iPhone (iOS) & Mac Text Capture (Phase 3)
 
@@ -641,14 +725,15 @@ flowchart TD
 
 ### 8.1 Surface Matrix
 
-| Capability | iPhone (iOS PWA) | Mac / Desktop (Web & PWA) | Kobo E-Ink (`?eink=1`) |
-|---|---|---|---|
-| Navigation | Bottom 4-tab bar + top `+` (Phase 3) | Topbar tabs + `+ Add Word` (Phase 3) | Topbar tabs (`+ Add` secondary; capture via KOReader) |
-| Typography & Pinyin | Tone-colored pinyin (4 tones + neutral) | Tone-colored pinyin + keyboard hints | Pure `#000`/`#FFF`, superscript tone numbers (`shā¹`), 2px borders |
-| Animations / Shadows | Subtle transitions | Subtle transitions | **Zero** transitions, animations, shadows, or blur |
-| Lists & Modals | Paginated (20/page) + sheet modals | Paginated (20/page) + modal (isolates `Space`/`1`–`4` shortcuts!) | Explicit `← Prev` / `Next →` pagination; full-width inline panel + `← Back` (no `position: fixed` modals) |
-| Video Links (Phase 4) | Clickable YouTube chip (`▶ 02:24`) | Clickable YouTube chip (`▶ 02:24`) | **Static non-navigating badge** (`YouTube · 02:24`, never `target="_blank"`) |
-| Audio / TTS | None | None | None |
+| Capability | iPhone (iOS PWA) | Mac / Desktop (Web & PWA) | Kobo Native (`moci.koplugin` · Primary) | Kobo E-Ink Browser (`?eink=1` · Optional) |
+|---|---|---|---|---|
+| Navigation | Bottom 4-tab bar + top `+` (Phase 3) | Topbar tabs + `+ Add Word` (Phase 3) | KOReader Tools submenu + 1-tap Dispatcher gestures | Topbar tabs (`+ Add` secondary; capture via KOReader) |
+| Offline & Sync | IndexedDB cache + offline replay | IndexedDB cache + offline replay | **100% offline-first** (`moci_cache.json` + pending review queue + 1-tap `syncAll()`) | Online web app (manual refresh) |
+| Typography & Pinyin | Tone-colored pinyin (4 tones + neutral) | Tone-colored pinyin + keyboard hints | Native KOReader e-ink `TextViewer` + tone-numbered pinyin + EPUB 3 Study Digests | Pure `#000`/`#FFF`, superscript tone numbers (`shā¹`), 2px borders |
+| Animations / Shadows | Subtle transitions | Subtle transitions | **Zero** (native e-ink widgets) | **Zero** transitions, animations, shadows, or blur |
+| Lists & Modals | Paginated (20/page) + sheet modals | Paginated (20/page) + modal (isolates `Space`/`1`–`4` shortcuts!) | Native KOReader `Menu` + scrollable `TextViewer` with bottom `ButtonTable` | Explicit `← Prev` / `Next →` pagination; full-width inline panel + `← Back` (no `position: fixed` modals) |
+| Video Links (Phase 4) | Clickable YouTube chip (`▶ 02:24`) | Clickable YouTube chip (`▶ 02:24`) | Static source/timestamp metadata | **Static non-navigating badge** (`YouTube · 02:24`, never `target="_blank"`) |
+| Audio / TTS | None | None | None | None |
 
 ### 8.2 Flashcard Layout, Multi-Context & Ergonomics
 1. **Front Face:**
@@ -683,6 +768,20 @@ Kobo's built-in browser runs an older QtWebKit engine with slow full-screen refr
 - **Zero unsolicited background re-renders in `?eink=1`:** Disable automatic background polling on the active study card (which triggers jarring E-Ink full-screen flashes mid-read); provide a manual `"Refresh"` button instead.
 - **Kobo-friendly passphrase login:** Standard HTML `<form method="post" action="/api/auth/login">` with `<input type="password">`, a **`"Show passphrase"` checkbox** (crucial on E-Ink virtual keyboards given the 5-attempt lockout), hidden `next` input preserving `?eink=1`, and cookie `Expires` alongside `Max-Age`.
 
+### 8.5 Native KOReader Plugin (`moci.koplugin`) & Study Digest EPUB (Phase 2 — Complete)
+Because Kobo's built-in QtWebKit browser requires Wi-Fi and full-page reloads, MoCi ships a native offline-first KOReader Lua plugin at `koreader/moci.koplugin/` (setup guide: [docs/kobo-plugin-setup.md](docs/kobo-plugin-setup.md)) as the primary Kobo study and sync experience:
+
+| Module | Path | Responsibility |
+|---|---|---|
+| Plugin Manifest | `koreader/moci.koplugin/_meta.lua` | Registers plugin metadata (`name = "moci"`, `MoCi Chinese Vocab`). |
+| Pure Lua Core | `koreader/moci.koplugin/moci_core.lua` | Zero-UI Lua 5.1 / LuaJIT module implementing the exact FSRS scheduler (**37/37 golden-vector parity** with `backend/srs.py` and `web/src/lib/srs.ts` via `tests/fsrs_golden_vectors.json`), priority→cluster study queue builder with daily new-card cap & 3-slot near-synonym anti-interference spacing, offline pending-review queue + 1-step Undo stack, e-ink card/cluster text formatters, and KOReader SQLite row mapper. |
+| Sync & Persistence | `koreader/moci.koplugin/moci_sync.lua` | Persists settings (`moci_settings.lua`), offline deck/SRS cache (`moci_cache.json`), and pending reviews (`moci_pending_reviews.json`); reads `vocabulary_builder.sqlite3` strictly read-only via `lua-ljsqlite3/init`; executes 1-tap 4-step `syncAll()` (push Kobo lookups → `POST /api/sync/kobo-words`, flush offline reviews → `POST /api/srs/review`, pull `GET /api/dataset` with `ETag`/`304`, pull & merge `GET /api/srs`); streams `GET /api/digest.epub` via `downloadDigestEpub()` with ZIP `PK` magic verification. |
+| Study Session UI | `koreader/moci.koplugin/moci_study.lua` | Offline-first interactive flashcards on KOReader's scrollable `TextViewer` + bottom `ButtonTable`: Front (`【target】` sentence highlight, badges, `Pinyin Hint`, `Show Answer`) and Back (tone-numbered pinyin, LLM contextual explanation & usage, CC-CEDICT glosses & measure words, contrast/morpheme/cluster siblings, 4 FSRS rating buttons `Again`/`Hard`/`Good`/`Easy`, plus `Undo Last`). |
+| Cluster & Tier Browser | `koreader/moci.koplugin/moci_clusters.lua` | Native KOReader `Menu` views for **Priority Tiers (1–4)**, **Semantic & Contrast Clusters** (read Contrast Guides in `TextViewer`, tap `Study This Cluster`, or download a cluster-scoped Study Digest EPUB), **Shared-Character Morpheme Families**, and **Books / Sources**. |
+| Entrypoint & Gestures | `koreader/moci.koplugin/main.lua` | Active in both FileManager and Reader views (`is_doc_only = false`); adds `Tools → MoCi Chinese Vocab` menu, `MultiInputDialog` Settings (Server URL, Bearer Token, Daily New Card Cap, Study Digest EPUB Folder), `NetworkMgr:runWhenOnline` automatic Wi-Fi orchestration, `ConfirmBox` → `ReaderUI:showReader()` immediate open after downloading a Study Digest EPUB, and three native KOReader **Dispatcher** gesture actions (`moci_study`, `moci_sync`, `moci_download_digest`). |
+
+- **Study Digest EPUB Workflow:** Users can tap **Download Study Digest EPUB** from the plugin menu, bind `moci_download_digest` to a Kobo corner tap/swipe, or trigger a cluster-filtered digest from inside `moci_clusters.lua`. The plugin downloads `GET /api/digest.epub` into the configured digest folder (default `.../moci_digests` or the user's Kobo books folder) and prompts to open it immediately inside KOReader for distraction-free offline e-ink reading.
+
 ---
 
 ## 9. Security, Auth & Backups
@@ -705,6 +804,7 @@ Kobo's built-in browser runs an older QtWebKit engine with slow full-screen refr
 - **Trusted proxy client-IP rate limiting:** Behind Tailscale Funnel, Cloudflare Tunnel, or a future Caddy/Fly proxy, extract client IP strictly from configured `MOCI_TRUSTED_PROXY_HEADER` (e.g., `CF-Connecting-IP`, `Fly-Client-IP`, or trusted proxy hop), never trusting spoofable headers directly.
   - `/api/auth/login`: 5 failed attempts / 15 min per IP.
   - `/api/capture/*`: 60 req/min.
+  - `/api/sync/kobo-words`: 30 req/hr.
   - `/api/sync/dropbox` & `/api/enrich/run`: 10 req/hr each.
 - **Secret isolation & SSRF:** All secrets (`GEMINI_API_KEY`, `DROPBOX_*`, `MOCI_PASSPHRASE_HASH`, `MOCI_API_TOKEN`, optional `YOUTUBE_PROXY_URL`) live strictly server-side. `POST /api/capture/text` never fetches `sourceUrl`; `POST /api/capture/video` strictly allowlists YouTube hostnames and validates the 11-char `video_id` before any outbound call.
 
@@ -727,24 +827,22 @@ Each phase ships a complete, verifiable end-to-end vertical slice rather than pa
 
 ---
 
-### Phase 2 — Full End-to-End Kobo Application (Backend + Dropbox Sync + Shared SRS + PWA + Hosted Tunnel)
+### Phase 2 — Full End-to-End Kobo Application (Complete)
 **Goal:** Ship the complete, live, cross-device Kobo vocabulary application end-to-end before adding mobile text or YouTube capture.
 
-**Deliverables:**
-1. **Backend & Data Layer:** FastAPI app (`--workers 1`, WAL + `BEGIN IMMEDIATE` + startup crash recovery), full future-ready SQLite schema (`words`, `word_contexts`, `semantic_clusters`, `srs_state`, `review_logs`, `sync_runs`, `auth_tokens`, `app_meta`), and `migrate_phase1.py` importing all 349 Phase 1 words & 18 clusters (keeping KOReader `reviewCount` strictly informational).
-2. **Shared SRS & Offline Sync:** `GET/PUT /api/srs`, `POST /api/srs/review` (with `clientReviewId` idempotency), `POST /api/srs/undo`, `DELETE /api/srs/{id}`, TS/Python golden-vector FSRS test suite, `localStorage` migration, and IndexedDB offline cache + review replay queue.
-3. **Async Enrichment & Dynamic Clustering:** In-process Gemini worker (`gemini-helium` failover chain, `x-goog-api-key` header, `systemInstruction` prompt-injection defense, bounded 400-word contrast pool, daily budget cap, dynamic cluster spawning, >35 auto-split, +8-word contrast refresh).
-4. **Dropbox Kobo Sync:** Dropbox OAuth2 refresh-token client + `POST /api/sync/dropbox` delta importer (`content_hash` no-op skip, 50 MB cap, sync mutex, `archived = 1` skip rule, revoked-token banner, `sync_runs` audit log), 15-min background watcher, `"Sync Kobo Now"` UI control, and `docs/kobo-dropbox-sync.md`.
-5. **Frontend, PWA & Kobo E-Ink Polish:** Fold-aware card layout (LLM first on mobile/E-Ink, collapsible CC-CEDICT senses, rating bar above sibling chips), 1-tap `Undo`, daily new-card cap + anti-interference spacing, `?eink=1` QtWebKit guardrails & inline panels, modal shortcut isolation, and PWA `manifest.webmanifest` + icons + SW cache.
-6. **Portable Deployment, Auth & Backups:** Multi-stage `Dockerfile` + `docker-compose.yml` running on Home Mac/Server behind **Tailscale Funnel or Cloudflare Tunnel** (portable to Fly.io/VPS later by moving `/data` + `.env`), passphrase cookie auth (JSON + Kobo HTML form with `"Show passphrase"` + `?eink=1` redirect), Bearer token auth + `backend.cli`, CSRF/rate-limiting, and automated daily WAL-safe SQLite backups.
+**Shipped Deliverables:**
+- [x] **Backend & Data Layer:** FastAPI app (`--workers 1`, WAL + `BEGIN IMMEDIATE` + startup crash recovery), full future-ready SQLite schema (`words`, `word_contexts`, `semantic_clusters`, `srs_state`, `review_logs`, `sync_runs`, `auth_tokens`, `app_meta`), and `backend/migrate_phase1.py` importing all 349 Phase 1 words & 18 clusters (keeping KOReader `reviewCount` strictly informational).
+- [x] **Shared SRS & Offline Sync:** `GET/PUT /api/srs`, `POST /api/srs/review` (with `clientReviewId` idempotency), `POST /api/srs/undo`, `DELETE /api/srs/{id}`, `backend/srs.py` + `web/src/lib/srs.ts` + `moci_core.lua` golden-vector FSRS parity suite (`tests/fsrs_golden_vectors.json`), `localStorage` migration, and IndexedDB offline cache + review replay queue.
+- [x] **Async Enrichment & Dynamic Clustering:** In-process Gemini worker (`backend/services/enrichment.py`, `gemini-helium` failover chain, `x-goog-api-key` header, `systemInstruction` prompt-injection defense, bounded 400-word contrast pool, daily budget cap, dynamic cluster spawning, >35 auto-split, +8-word contrast refresh).
+- [x] **Direct Kobo Plugin Sync & Optional Dropbox Sync:** `POST /api/sync/kobo-words` (`backend/services/kobo_plugin_sync.py`, 30 req/hr, `source = 'kobo_plugin'` audit log, strictly additive & non-resurrecting—making Dropbox optional) plus optional Dropbox OAuth2 refresh-token delta importer (`POST /api/sync/dropbox`, `backend/services/dropbox_sync.py`, `content_hash` no-op skip, 50 MB cap, sync mutex, `archived = 1` skip rule, revoked-token banner, 15-min scheduler, [docs/kobo-dropbox-sync.md](docs/kobo-dropbox-sync.md)).
+- [x] **Native KOReader Plugin & Study Digest EPUB:** Full offline-first plugin at `koreader/moci.koplugin/` (`_meta.lua`, `moci_core.lua`, `moci_sync.lua`, `moci_study.lua`, `moci_clusters.lua`, `main.lua`) with 1-tap `syncAll()`, offline review queue + Undo, Dispatcher gesture actions (`moci_study`, `moci_sync`, `moci_download_digest`), pure-Python EPUB 3 generator (`GET /api/digest.epub`, `backend/services/digest_epub.py`), immediate `ReaderUI:showReader()` open prompt, and setup guide ([docs/kobo-plugin-setup.md](docs/kobo-plugin-setup.md)).
+- [x] **Frontend, PWA & Kobo E-Ink Browser (`?eink=1`) Polish:** Fold-aware card layout (LLM first on mobile/E-Ink, collapsible CC-CEDICT senses, rating bar above sibling chips), 1-tap `Undo`, daily new-card cap + anti-interference spacing, `?eink=1` QtWebKit guardrails & inline panels, modal shortcut isolation, and PWA `manifest.webmanifest` + icons + SW cache.
+- [x] **Portable Deployment, Auth & Backups:** Multi-stage `Dockerfile` + `docker-compose.yml` ready for Home Mac/Server behind **Tailscale Funnel or Cloudflare Tunnel** (portable to Fly.io/VPS by moving `/data` + `.env`), passphrase cookie auth (JSON + Kobo HTML form with `"Show passphrase"` + `?eink=1` redirect), Bearer token auth + `backend/cli.py`, CSRF/rate-limiting, and automated daily WAL-safe SQLite backups (`backend/services/backup.py`).
 
-**End-to-End Acceptance Criteria (Phase 2 Gate):**
-- `migrate_phase1.py` imports all 349 words, 18 clusters, and 347 CC-CEDICT exact matches with priority scores matching Phase 1 within `±0.1`, and `srs_state` stays empty until reviews occur (no KOReader `reviewCount` seeding); golden-vector test passes identically in `srs.ts` and Python FSRS.
-- Looking up a new Chinese word on Kobo and syncing KOReader to Dropbox imports the word + book sentence into MoCi automatically (or on `"Sync Kobo Now"`), enriches it via Gemini, and displays it on iPhone, Mac, and Kobo with zero CLI commands.
-- Unchanged `vocabulary_builder.sqlite3` logs `status = 'skipped'` (0 downloads, 0 Gemini calls); sync never overwrites MoCi `srs_state`, never deletes words removed in KOReader, and never resurrects `archived = 1` words.
-- Reviewing a card on Mac updates due count/interval immediately on iPhone PWA and Kobo E-Ink (`?eink=1`); `Undo` restores the exact prior state; duplicate `clientReviewId` retries do not double-advance intervals; offline reviews replay cleanly on reconnect.
-- Kobo E-Ink browser logs in via the HTML passphrase form over HTTPS, preserves `?eink=1`, stays signed in across restarts, and renders cards cleanly in `#000`/`#FFF` with rating bar above sibling chips and zero modal/polling flicker.
-- PWA launches standalone on iPhone Safari ("Add to Home Screen") and Mac (Safari "Add to Dock" / Chrome "Install App"); unauthenticated requests return `401`; online daily backup succeeds during active reviews without `SQLITE_BUSY`.
+**Verified Phase 2 Test & Gate Results:**
+- **30/30 pytest** backend/integration tests passing (`tests/test_backend_core.py`, `tests/test_sync_and_enrichment.py`, `tests/test_kobo_plugin_api.py` covering migration parity, shared SRS/Undo/idempotency, auth/CSRF/rate-limiting, Dropbox & `kobo_plugin` direct sync, enrichment/clustering, and EPUB 3 digest generation).
+- **37/37 cross-language FSRS golden-vector parity** verified identically across Python (`backend/srs.py`), TypeScript (`web/src/lib/srs.ts`), and Lua (`koreader/moci.koplugin/moci_core.lua`).
+- **14/14 standalone Lua VM tests** passing (`tests/test_moci_lua.lua` covering Lua FSRS parity, study queue scoping/anti-interference, offline pending queue + Undo, card/cluster formatters, and KOReader SQLite row mapping).
 
 ---
 

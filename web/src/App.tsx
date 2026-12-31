@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AuthState,
+  ContextPatchRequest,
   LastReviewRecord,
   PendingReview,
   Rating,
@@ -11,6 +12,7 @@ import type {
 } from './types';
 import {
   ApiError,
+  deleteContext,
   fetchAuthMe,
   fetchDataset,
   fetchSrs,
@@ -26,6 +28,7 @@ import {
   triggerDropboxSync,
   triggerEnrichRun,
   undoReview,
+  updateContext,
 } from './lib/api';
 import { getPendingReviews, removePendingReview, setCachedSrs } from './lib/offlineDb';
 import {
@@ -41,8 +44,11 @@ import { ClustersView } from './components/ClustersView';
 import { PriorityListView } from './components/PriorityListView';
 import { StatsView } from './components/StatsView';
 import { WordModal } from './components/WordModal';
+import { AddWordModal } from './components/AddWordModal';
+import { CapturePopupView } from './components/CapturePopupView';
 
 type Tab = 'study' | 'clusters' | 'list' | 'stats';
+type Theme = 'light' | 'dark';
 
 const UNDO_WINDOW_MS = 15 * 60 * 1000;
 
@@ -57,7 +63,23 @@ function getInitialEink(): boolean {
   }
 }
 
+function getInitialTheme(): Theme {
+  try {
+    const saved = localStorage.getItem('moci_theme_v1');
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    // ignore
+  }
+  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+    return 'dark';
+  }
+  return 'light';
+}
+
 export const App: React.FC = () => {
+  const isCaptureRoute =
+    typeof window !== 'undefined' && window.location.pathname === '/capture';
+
   const [authState, setAuthState] = useState<AuthState>({
     authenticated: true,
     authRequired: false,
@@ -79,7 +101,9 @@ export const App: React.FC = () => {
   const [extraNewAllowed, setExtraNewAllowed] = useState<number>(0);
 
   const [eink, setEink] = useState<boolean>(() => getInitialEink());
+  const [theme, setTheme] = useState<Theme>(() => getInitialTheme());
   const [inspectedWordId, setInspectedWordId] = useState<string | null>(null);
+  const [addWordOpen, setAddWordOpen] = useState(false);
 
   const [lastReview, setLastReview] = useState<LastReviewRecord | null>(null);
   const [undoing, setUndoing] = useState(false);
@@ -104,7 +128,7 @@ export const App: React.FC = () => {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  // Apply E-Ink data attribute
+  // Apply E-Ink & Theme data attributes
   useEffect(() => {
     document.documentElement.dataset.eink = eink ? 'true' : 'false';
     try {
@@ -112,6 +136,28 @@ export const App: React.FC = () => {
     } catch {
       // ignore
     }
+  }, [eink]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('moci_theme_v1', theme);
+    } catch {
+      // ignore
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', !eink && theme === 'dark' ? '#141311' : '#a8362a');
+    }
+  }, [theme, eink]);
+
+  const handleToggleTheme = useCallback(() => {
+    if (eink) {
+      setEink(false);
+      setTheme('dark');
+      return;
+    }
+    setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
   }, [eink]);
 
   const refreshSyncStatus = useCallback(async () => {
@@ -216,8 +262,10 @@ export const App: React.FC = () => {
   );
 
   useEffect(() => {
-    void loadAppData();
-  }, [loadAppData]);
+    if (!isCaptureRoute) {
+      void loadAppData();
+    }
+  }, [isCaptureRoute, loadAppData]);
 
   // Replay offline reviews automatically when browser comes back online
   useEffect(() => {
@@ -562,20 +610,86 @@ export const App: React.FC = () => {
       setAuthState({ authenticated: false, authRequired: true });
       setDataset(null);
       setInspectedWordId(null);
+      setAddWordOpen(false);
     }
   };
+
+  const handleCapturedWord = useCallback(
+    async (notificationText: string) => {
+      showToast(notificationText);
+      if (isStaticFallback) return;
+      try {
+        const dsRes = await fetchDataset({ force: true });
+        setDataset(dsRes.dataset);
+        void refreshSyncStatus();
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          setAuthState({ authenticated: false, authRequired: true });
+        }
+      }
+    },
+    [isStaticFallback, refreshSyncStatus, showToast]
+  );
+
+  const handleUpdateContext = useCallback(
+    async (contextId: number, patch: ContextPatchRequest) => {
+      try {
+        await updateContext(contextId, patch);
+        const dsRes = await fetchDataset({ force: true });
+        setDataset(dsRes.dataset);
+        showToast('Encounter updated.');
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          setAuthState({ authenticated: false, authRequired: true });
+        }
+        throw err;
+      }
+    },
+    [showToast]
+  );
+
+  const handleDeleteContext = useCallback(
+    async (contextId: number) => {
+      try {
+        await deleteContext(contextId);
+        const dsRes = await fetchDataset({ force: true });
+        setDataset(dsRes.dataset);
+        showToast('Encounter deleted — word and SRS schedule preserved.');
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          setAuthState({ authenticated: false, authRequired: true });
+        }
+        throw err;
+      }
+    },
+    [showToast]
+  );
 
   const jumpToStudy = (nextScope: StudyScope) => {
     setScope(nextScope);
     setTab('study');
   };
 
+  // Dedicated /capture route for Desktop Browser Bookmarklet popup (SPEC §7.2B)
+  if (isCaptureRoute) {
+    return (
+      <CapturePopupView
+        eink={eink}
+        theme={theme}
+        onToggleEink={() => setEink((v) => !v)}
+        onToggleTheme={handleToggleTheme}
+      />
+    );
+  }
+
   // Gate UI behind LoginView when auth is required and user is unauthenticated
   if (authChecked && authState.authRequired && !authState.authenticated) {
     return (
       <LoginView
         eink={eink}
+        theme={theme}
         onToggleEink={() => setEink((v) => !v)}
+        onToggleTheme={handleToggleTheme}
         onAuthenticated={() => {
           setAuthState({ authenticated: true, authRequired: true });
           void loadAppData({ forceDataset: true });
@@ -585,7 +699,8 @@ export const App: React.FC = () => {
   }
 
   const inspectedWord = inspectedWordId ? wordMap.get(inspectedWordId) : null;
-  const showInlineEinkDetail = Boolean(eink && dataset && inspectedWord);
+  const showInlineEinkAdd = Boolean(eink && addWordOpen);
+  const showInlineEinkDetail = Boolean(eink && !addWordOpen && dataset && inspectedWord);
 
   return (
     <div className="app-shell">
@@ -605,6 +720,7 @@ export const App: React.FC = () => {
               className={`nav-btn ${tab === 'study' ? 'active' : ''}`}
               onClick={() => {
                 setInspectedWordId(null);
+                setAddWordOpen(false);
                 setTab('study');
               }}
             >
@@ -615,6 +731,7 @@ export const App: React.FC = () => {
               className={`nav-btn ${tab === 'clusters' ? 'active' : ''}`}
               onClick={() => {
                 setInspectedWordId(null);
+                setAddWordOpen(false);
                 setTab('clusters');
               }}
             >
@@ -625,6 +742,7 @@ export const App: React.FC = () => {
               className={`nav-btn ${tab === 'list' ? 'active' : ''}`}
               onClick={() => {
                 setInspectedWordId(null);
+                setAddWordOpen(false);
                 setTab('list');
               }}
             >
@@ -635,6 +753,7 @@ export const App: React.FC = () => {
               className={`nav-btn ${tab === 'stats' ? 'active' : ''}`}
               onClick={() => {
                 setInspectedWordId(null);
+                setAddWordOpen(false);
                 setTab('stats');
               }}
             >
@@ -642,15 +761,56 @@ export const App: React.FC = () => {
             </button>
           </nav>
 
-          <button
-            type="button"
-            className={`eink-btn ${eink ? 'active' : ''}`}
-            onClick={() => setEink((v) => !v)}
-            aria-pressed={eink}
-            title="Toggle high-contrast, zero-animation E-Ink mode for Kobo browser (?eink=1)"
-          >
-            {eink ? 'E-Ink: ON' : 'E-Ink Mode'}
-          </button>
+          <div className="topbar-actions">
+            <button
+              type="button"
+              className={`add-word-btn ${eink ? 'add-word-btn-eink' : ''}`}
+              onClick={() => {
+                setInspectedWordId(null);
+                setAddWordOpen(true);
+              }}
+              title="Add a Chinese word or extract words from a sentence"
+              aria-label="Add Word"
+            >
+              <span aria-hidden="true">+</span>
+              <span className="hide-mobile">Add Word</span>
+            </button>
+
+            <button
+              type="button"
+              className="theme-btn"
+              onClick={handleToggleTheme}
+              aria-pressed={!eink && theme === 'dark'}
+              title={!eink && theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {!eink && theme === 'dark' ? (
+                <>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                  </svg>
+                  <span className="hide-mobile">Light</span>
+                </>
+              ) : (
+                <>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                  </svg>
+                  <span className="hide-mobile">Dark</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              className={`eink-btn ${eink ? 'active' : ''}`}
+              onClick={() => setEink((v) => !v)}
+              aria-pressed={eink}
+              title="Toggle high-contrast, zero-animation E-Ink mode for Kobo browser (?eink=1)"
+            >
+              {eink ? 'E-Ink: ON' : 'E-Ink Mode'}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -687,13 +847,22 @@ export const App: React.FC = () => {
           <div className="card loading-card">Loading your vocabulary deck…</div>
         )}
 
-        {/* In E-Ink mode, render inspected word as a clean inline full-bleed panel */}
-        {showInlineEinkDetail && dataset && inspectedWord ? (
+        {/* In E-Ink mode, render Add Word or inspected word as a clean inline full-bleed panel */}
+        {showInlineEinkAdd ? (
+          <AddWordModal
+            eink={true}
+            isStaticFallback={isStaticFallback}
+            onClose={() => setAddWordOpen(false)}
+            onCaptured={(msg) => void handleCapturedWord(msg)}
+            onAuthRequired={() => setAuthState({ authenticated: false, authRequired: true })}
+          />
+        ) : showInlineEinkDetail && dataset && inspectedWord ? (
           <WordModal
             word={inspectedWord}
             dataset={dataset}
             srsState={srs[inspectedWord.id]}
             eink={true}
+            isStaticFallback={isStaticFallback}
             retryingWordId={retryingWordId}
             onClose={() => setInspectedWordId(null)}
             onSelectWord={setInspectedWordId}
@@ -701,6 +870,8 @@ export const App: React.FC = () => {
             onStudyMorpheme={(char) => jumpToStudy({ type: 'morpheme', char })}
             onResetWord={handleResetWord}
             onRetryEnrich={handleRetryEnrichWord}
+            onUpdateContext={handleUpdateContext}
+            onDeleteContext={handleDeleteContext}
           />
         ) : (
           <>
@@ -710,7 +881,7 @@ export const App: React.FC = () => {
                 srs={srs}
                 scope={scope}
                 eink={eink}
-                modalOpen={Boolean(inspectedWord)}
+                modalOpen={Boolean(inspectedWord) || addWordOpen}
                 dailyNewCap={dailyNewCap}
                 newStudiedToday={newStudiedToday}
                 reviewedToday={serverReviewedToday}
@@ -767,6 +938,7 @@ export const App: React.FC = () => {
                 onManualRefresh={() => void loadAppData({ forceDataset: true, silent: true })}
                 onStudyTier={(tier) => jumpToStudy({ type: 'tier', tier })}
                 onStudyBook={(book) => jumpToStudy({ type: 'book', book })}
+                onStudySourceType={(sourceType) => jumpToStudy({ type: 'sourceType', sourceType })}
                 onImportSrs={handleImportSrs}
                 onResetAll={handleResetAll}
                 onLogout={handleLogout}
@@ -783,6 +955,7 @@ export const App: React.FC = () => {
           className={`mobile-nav-btn ${tab === 'study' ? 'active' : ''}`}
           onClick={() => {
             setInspectedWordId(null);
+            setAddWordOpen(false);
             setTab('study');
           }}
         >
@@ -794,6 +967,7 @@ export const App: React.FC = () => {
           className={`mobile-nav-btn ${tab === 'clusters' ? 'active' : ''}`}
           onClick={() => {
             setInspectedWordId(null);
+            setAddWordOpen(false);
             setTab('clusters');
           }}
         >
@@ -805,6 +979,7 @@ export const App: React.FC = () => {
           className={`mobile-nav-btn ${tab === 'list' ? 'active' : ''}`}
           onClick={() => {
             setInspectedWordId(null);
+            setAddWordOpen(false);
             setTab('list');
           }}
         >
@@ -816,6 +991,7 @@ export const App: React.FC = () => {
           className={`mobile-nav-btn ${tab === 'stats' ? 'active' : ''}`}
           onClick={() => {
             setInspectedWordId(null);
+            setAddWordOpen(false);
             setTab('stats');
           }}
         >
@@ -824,13 +1000,24 @@ export const App: React.FC = () => {
         </button>
       </nav>
 
-      {/* Standard (non-E-Ink) Modal */}
+      {/* Standard (non-E-Ink) Modals */}
+      {!eink && addWordOpen && (
+        <AddWordModal
+          eink={false}
+          isStaticFallback={isStaticFallback}
+          onClose={() => setAddWordOpen(false)}
+          onCaptured={(msg) => void handleCapturedWord(msg)}
+          onAuthRequired={() => setAuthState({ authenticated: false, authRequired: true })}
+        />
+      )}
+
       {!eink && dataset && inspectedWord && (
         <WordModal
           word={inspectedWord}
           dataset={dataset}
           srsState={srs[inspectedWord.id]}
           eink={false}
+          isStaticFallback={isStaticFallback}
           retryingWordId={retryingWordId}
           onClose={() => setInspectedWordId(null)}
           onSelectWord={setInspectedWordId}
@@ -838,6 +1025,8 @@ export const App: React.FC = () => {
           onStudyMorpheme={(char) => jumpToStudy({ type: 'morpheme', char })}
           onResetWord={handleResetWord}
           onRetryEnrich={handleRetryEnrichWord}
+          onUpdateContext={handleUpdateContext}
+          onDeleteContext={handleDeleteContext}
         />
       )}
     </div>

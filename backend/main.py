@@ -20,6 +20,7 @@ from backend.auth import ApiError
 from backend.config import get_settings
 from backend.db import get_read_conn, init_db
 from backend.routes import auth as auth_routes
+from backend.routes import capture as capture_routes
 from backend.routes import dataset as dataset_routes
 from backend.routes import srs as srs_routes
 from backend.routes import words as words_routes
@@ -177,11 +178,12 @@ def create_app() -> FastAPI:
             "lastDropboxSync": last_dropbox_sync,
         }
 
-    # Core Phase 2 routers
+    # Core Phase 2 & Phase 3 routers
     app.include_router(dataset_routes.router)
     app.include_router(srs_routes.router)
     app.include_router(auth_routes.router)
     app.include_router(words_routes.router)
+    app.include_router(capture_routes.router)
 
     # Optional sync/enrichment router (owned by backend-sync)
     sync_routes = _try_import("backend.routes.sync")

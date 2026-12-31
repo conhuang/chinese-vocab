@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import type { SrsStore, VocabDataset, VocabWord } from '../types';
+import type { SourceType, SrsStore, VocabDataset, VocabWord } from '../types';
 import { PinyinDisplay } from '../lib/pinyin';
 import { getCardStatus, isCardDue } from '../lib/srs';
 
@@ -12,6 +12,20 @@ interface PriorityListViewProps {
 
 const PAGE_SIZE = 20;
 
+type SourceTypeFilter = 'all' | 'kobo' | 'text' | 'manual';
+
+function getWordSourceTypes(w: VocabWord): SourceType[] {
+  if (w.sourceTypes && w.sourceTypes.length > 0) return w.sourceTypes;
+  if (w.contexts && w.contexts.length > 0) {
+    return Array.from(new Set(w.contexts.map((c) => c.sourceType)));
+  }
+  return ['kobo'];
+}
+
+function getWordEncounterCount(w: VocabWord): number {
+  return Math.max(w.encounterCount ?? 1, w.contexts?.length ?? 1);
+}
+
 export const PriorityListView: React.FC<PriorityListViewProps> = ({
   dataset,
   srs,
@@ -20,6 +34,8 @@ export const PriorityListView: React.FC<PriorityListViewProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [tierFilter, setTierFilter] = useState<number>(0);
+  const [sourceTypeFilter, setSourceTypeFilter] = useState<SourceTypeFilter>('all');
+  const [onlySeen2x, setOnlySeen2x] = useState<boolean>(false);
   const [bookFilter, setBookFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [page, setPage] = useState(1);
@@ -29,11 +45,37 @@ export const PriorityListView: React.FC<PriorityListViewProps> = ({
     [dataset.semanticClusters]
   );
 
+  const sourceCounts = useMemo(() => {
+    let kobo = 0;
+    let text = 0;
+    let manual = 0;
+    let seen2x = 0;
+    for (const w of dataset.words) {
+      const types = getWordSourceTypes(w);
+      if (types.includes('kobo')) kobo += 1;
+      if (types.includes('text')) text += 1;
+      if (types.includes('manual')) manual += 1;
+      if (getWordEncounterCount(w) >= 2) seen2x += 1;
+    }
+    return { all: dataset.words.length, kobo, text, manual, seen2x };
+  }, [dataset.words]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return dataset.words.filter((w) => {
       if (tierFilter > 0 && w.priorityTier !== tierFilter) return false;
-      if (bookFilter !== 'all' && w.book !== bookFilter) return false;
+      if (sourceTypeFilter !== 'all') {
+        const types = getWordSourceTypes(w);
+        if (!types.includes(sourceTypeFilter)) return false;
+      }
+      if (onlySeen2x && getWordEncounterCount(w) < 2) return false;
+      if (
+        bookFilter !== 'all' &&
+        w.book !== bookFilter &&
+        !(w.contexts?.some((c) => c.sourceTitle === bookFilter) ?? false)
+      ) {
+        return false;
+      }
       const st = srs[w.id];
       const status = getCardStatus(st);
       if (statusFilter === 'new' && status !== 'new') return false;
@@ -47,12 +89,13 @@ export const PriorityListView: React.FC<PriorityListViewProps> = ({
 
       if (q) {
         const dictGloss = w.dictionary?.entries?.[0]?.definitions?.join(' ') ?? '';
-        const hay = `${w.word} ${w.pinyin} ${w.meaning} ${w.contextMeaning} ${dictGloss} ${w.book}`.toLowerCase();
+        const ctxText = w.contexts?.map((c) => `${c.sourceTitle} ${c.full}`).join(' ') ?? '';
+        const hay = `${w.word} ${w.pinyin} ${w.meaning} ${w.contextMeaning} ${dictGloss} ${w.book} ${ctxText}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [dataset.words, query, tierFilter, bookFilter, statusFilter, srs]);
+  }, [dataset.words, query, tierFilter, sourceTypeFilter, onlySeen2x, bookFilter, statusFilter, srs]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -115,6 +158,40 @@ export const PriorityListView: React.FC<PriorityListViewProps> = ({
             <option value="pending_ai">Pending AI Enrichment</option>
             <option value="failed_ai">Failed AI Enrichment</option>
           </select>
+        </div>
+
+        <div className="source-filter-row" role="group" aria-label="Filter by source type">
+          {(
+            [
+              { key: 'all', label: `All (${sourceCounts.all})` },
+              { key: 'kobo', label: `Kobo (${sourceCounts.kobo})` },
+              { key: 'text', label: `Web/Text (${sourceCounts.text})` },
+              { key: 'manual', label: `Manual (${sourceCounts.manual})` },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              className={`scope-pill ${sourceTypeFilter === item.key ? 'active' : ''}`}
+              onClick={() => {
+                setSourceTypeFilter(item.key);
+                setPage(1);
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            className={`scope-pill ${onlySeen2x ? 'active' : ''}`}
+            aria-pressed={onlySeen2x}
+            onClick={() => {
+              setOnlySeen2x((v) => !v);
+              setPage(1);
+            }}
+          >
+            Seen 2+× ({sourceCounts.seen2x})
+          </button>
         </div>
 
         <div className="tier-filter-row">
@@ -191,6 +268,14 @@ export const PriorityListView: React.FC<PriorityListViewProps> = ({
                 <span>{getWordPreview(w)}</span>
               </div>
               <div className="word-row-right">
+                {getWordEncounterCount(w) >= 2 && (
+                  <span
+                    className="badge encounter-count-badge"
+                    title={`Seen ${getWordEncounterCount(w)} times`}
+                  >
+                    {getWordEncounterCount(w)}×
+                  </span>
+                )}
                 {(w.enrichmentStatus === 'pending' || w.enrichmentStatus === 'enriching') && (
                   <span className="badge enrich-pending-badge hide-mobile">Pending</span>
                 )}

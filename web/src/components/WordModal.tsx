@@ -1,7 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import type { SrsCardState, VocabDataset, VocabWord } from '../types';
+import type {
+  ContextPatchRequest,
+  SrsCardState,
+  VocabDataset,
+  VocabWord,
+  WordEncounter,
+} from '../types';
 import { PinyinDisplay } from '../lib/pinyin';
 import { formatInterval, getCardStatus } from '../lib/srs';
+import { getSourceBadgeClass, getSourceBadgeLabel, sanitizeHttpUrl } from '../lib/sourceUtils';
 
 const DEFAULT_VISIBLE_GLOSSES = 3;
 
@@ -10,6 +17,7 @@ interface WordModalProps {
   dataset: VocabDataset;
   srsState?: SrsCardState;
   eink: boolean;
+  isStaticFallback?: boolean;
   retryingWordId?: string | null;
   onClose: () => void;
   onSelectWord: (wordId: string) => void;
@@ -17,6 +25,8 @@ interface WordModalProps {
   onStudyMorpheme: (char: string) => void;
   onResetWord?: (wordId: string) => void;
   onRetryEnrich?: (wordId: string) => void;
+  onUpdateContext?: (contextId: number, patch: ContextPatchRequest) => Promise<void>;
+  onDeleteContext?: (contextId: number) => Promise<void>;
 }
 
 export const WordModal: React.FC<WordModalProps> = ({
@@ -24,6 +34,7 @@ export const WordModal: React.FC<WordModalProps> = ({
   dataset,
   srsState,
   eink,
+  isStaticFallback = false,
   retryingWordId,
   onClose,
   onSelectWord,
@@ -31,14 +42,86 @@ export const WordModal: React.FC<WordModalProps> = ({
   onStudyMorpheme,
   onResetWord,
   onRetryEnrich,
+  onUpdateContext,
+  onDeleteContext,
 }) => {
   const [showAllDictSenses, setShowAllDictSenses] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [editingContextId, setEditingContextId] = useState<number | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editUrl, setEditUrl] = useState('');
+  const [editFull, setEditFull] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
+  const [savingContextId, setSavingContextId] = useState<number | null>(null);
+  const [confirmDeleteContextId, setConfirmDeleteContextId] = useState<number | null>(null);
+  const [deletingContextId, setDeletingContextId] = useState<number | null>(null);
 
   useEffect(() => {
     setShowAllDictSenses(false);
     setConfirmReset(false);
+    setEditingContextId(null);
+    setEditError(null);
+    setConfirmDeleteContextId(null);
   }, [word.id]);
+
+  const startEditingContext = (ctx: WordEncounter) => {
+    setEditingContextId(ctx.id);
+    setEditTitle(ctx.sourceTitle || '');
+    setEditUrl(ctx.sourceUrl || '');
+    setEditFull(ctx.full || '');
+    setEditError(null);
+    setConfirmDeleteContextId(null);
+  };
+
+  const handleSaveContextEdit = async (ctxId: number) => {
+    if (!onUpdateContext || savingContextId !== null) return;
+    const trimmedTitle = editTitle.trim();
+    if (!trimmedTitle) {
+      setEditError('Source title cannot be empty.');
+      return;
+    }
+    const trimmedUrl = editUrl.trim();
+    let safeUrl: string | null = null;
+    if (trimmedUrl) {
+      safeUrl = sanitizeHttpUrl(trimmedUrl);
+      if (!safeUrl) {
+        setEditError('Source URL must start with http:// or https://');
+        return;
+      }
+    }
+
+    setEditError(null);
+    setSavingContextId(ctxId);
+    try {
+      await onUpdateContext(ctxId, {
+        sourceTitle: trimmedTitle,
+        sourceUrl: safeUrl,
+        full: editFull.trim(),
+      });
+      setEditingContextId(null);
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Could not update encounter.');
+    } finally {
+      setSavingContextId(null);
+    }
+  };
+
+  const handleConfirmDeleteContext = async (ctxId: number) => {
+    if (!onDeleteContext || deletingContextId !== null) return;
+    setDeletingContextId(ctxId);
+    setEditError(null);
+    try {
+      await onDeleteContext(ctxId);
+      setConfirmDeleteContextId(null);
+      if (editingContextId === ctxId) {
+        setEditingContextId(null);
+      }
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Could not delete encounter.');
+    } finally {
+      setDeletingContextId(null);
+    }
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -216,23 +299,197 @@ export const WordModal: React.FC<WordModalProps> = ({
 
         <div className="detail-section">
           <div className="detail-label">
-            Book Context — {word.book}
-            {(word.encounterCount ?? 1) > 1 ? ` (${word.encounterCount} encounters)` : ''}
+            Encounters &amp; Contexts
+            {word.contexts && word.contexts.length > 0
+              ? ` (${word.contexts.length})`
+              : word.book
+                ? ` — ${word.book}`
+                : ''}
           </div>
-          {word.contexts && word.contexts.length > 1 ? (
+          {editError && (
+            <div className="alert-banner alert-danger" role="alert">
+              {editError}
+            </div>
+          )}
+          {word.contexts && word.contexts.length > 0 ? (
             <div className="contexts-stack">
-              {word.contexts.map((ctx) => (
-                <div key={ctx.id} className="encounter-item">
-                  <div className="muted-sm">{ctx.sourceTitle}</div>
-                  {ctx.full && (
-                    <blockquote className="context-quote">
-                      {ctx.prev}
-                      <mark className="context-highlight">{word.word}</mark>
-                      {ctx.next}
-                    </blockquote>
-                  )}
-                </div>
-              ))}
+              {word.contexts.map((ctx) => {
+                const safeUrl = !eink ? sanitizeHttpUrl(ctx.sourceUrl) : null;
+                const isEditing = editingContextId === ctx.id;
+                const isConfirmingDelete = confirmDeleteContextId === ctx.id;
+                const hasCustomPinyin = Boolean(ctx.pinyin && ctx.pinyin !== word.pinyin);
+                const hasSplit = Boolean(ctx.prev || ctx.next || ctx.full === word.word);
+
+                return (
+                  <div key={ctx.id} className="encounter-item">
+                    <div className="encounter-header">
+                      <div className="encounter-meta">
+                        <span className={`badge ${getSourceBadgeClass(ctx.sourceType)}`}>
+                          {getSourceBadgeLabel(ctx.sourceType)}
+                        </span>
+                        {safeUrl ? (
+                          <a
+                            href={safeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="encounter-source-title source-link"
+                          >
+                            {ctx.sourceTitle}
+                          </a>
+                        ) : (
+                          <span className="encounter-source-title">{ctx.sourceTitle}</span>
+                        )}
+                        {ctx.matchedText && ctx.matchedText !== word.word && (
+                          <span className="dict-trad">原文 {ctx.matchedText}</span>
+                        )}
+                        {hasCustomPinyin && (
+                          <span className="encounter-pinyin-pill">
+                            {ctx.syllables && ctx.syllables.length > 0 ? (
+                              <PinyinDisplay syllables={ctx.syllables} eink={eink} />
+                            ) : (
+                              ctx.pinyin
+                            )}
+                          </span>
+                        )}
+                      </div>
+
+                      {!isStaticFallback && (onUpdateContext || onDeleteContext) && !isEditing && (
+                        <div className="encounter-actions">
+                          {onUpdateContext && (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-xs"
+                              onClick={() => startEditingContext(ctx)}
+                            >
+                              Edit
+                            </button>
+                          )}
+                          {onDeleteContext && !isConfirmingDelete && (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-xs"
+                              onClick={() => {
+                                setConfirmDeleteContextId(ctx.id);
+                                setEditingContextId(null);
+                              }}
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {isConfirmingDelete && (
+                      <div className="inline-confirm-box encounter-delete-confirm">
+                        <span className="muted-sm">
+                          Delete this encounter? The word 「{word.word}」 and its SRS schedule will be preserved.
+                        </span>
+                        <div className="chip-row" style={{ marginTop: '8px' }}>
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-xs"
+                            disabled={deletingContextId === ctx.id}
+                            onClick={() => void handleConfirmDeleteContext(ctx.id)}
+                          >
+                            {deletingContextId === ctx.id ? 'Deleting…' : 'Confirm Delete'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-xs"
+                            disabled={deletingContextId === ctx.id}
+                            onClick={() => setConfirmDeleteContextId(null)}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {isEditing ? (
+                      <div className="encounter-edit-form">
+                        <div className="form-field">
+                          <label className="form-label" htmlFor={`edit-title-${ctx.id}`}>
+                            Source Title
+                          </label>
+                          <input
+                            id={`edit-title-${ctx.id}`}
+                            type="text"
+                            className="text-input"
+                            value={editTitle}
+                            onChange={(e) => setEditTitle(e.target.value)}
+                          />
+                        </div>
+                        <div className="form-field">
+                          <label className="form-label" htmlFor={`edit-url-${ctx.id}`}>
+                            Source URL <span className="muted-sm">(optional)</span>
+                          </label>
+                          <input
+                            id={`edit-url-${ctx.id}`}
+                            type="url"
+                            className="text-input"
+                            value={editUrl}
+                            onChange={(e) => setEditUrl(e.target.value)}
+                            placeholder="https://..."
+                          />
+                        </div>
+                        <div className="form-field">
+                          <label className="form-label" htmlFor={`edit-context-${ctx.id}`}>
+                            Context Sentence
+                          </label>
+                          <textarea
+                            id={`edit-context-${ctx.id}`}
+                            className="textarea-input zh-input"
+                            rows={2}
+                            value={editFull}
+                            onChange={(e) => setEditFull(e.target.value)}
+                          />
+                        </div>
+                        <div className="chip-row">
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-xs"
+                            disabled={savingContextId === ctx.id}
+                            onClick={() => void handleSaveContextEdit(ctx.id)}
+                          >
+                            {savingContextId === ctx.id ? 'Saving…' : 'Save Changes'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-xs"
+                            disabled={savingContextId === ctx.id}
+                            onClick={() => {
+                              setEditingContextId(null);
+                              setEditError(null);
+                            }}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        {ctx.full && (
+                          <blockquote className="context-quote">
+                            {hasSplit ? (
+                              <>
+                                {ctx.prev}
+                                <mark className="context-highlight">{word.word}</mark>
+                                {ctx.next}
+                              </>
+                            ) : (
+                              ctx.full
+                            )}
+                          </blockquote>
+                        )}
+                        {ctx.contextMeaning && (
+                          <p className="encounter-meaning">{ctx.contextMeaning}</p>
+                        )}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           ) : (
             word.context.full && (

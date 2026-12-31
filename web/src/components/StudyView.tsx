@@ -10,6 +10,7 @@ import type {
 import { PinyinDisplay } from '../lib/pinyin';
 import { buildStudyQueue, filterWordsByScope } from '../lib/studyQueue';
 import { countReviewedToday, getCardStatus, previewIntervals } from '../lib/srs';
+import { getSourceBadgeClass, getSourceBadgeLabel, sanitizeHttpUrl } from '../lib/sourceUtils';
 
 const DEFAULT_VISIBLE_GLOSSES = 3;
 
@@ -71,6 +72,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
   const [practiceAheadIdx, setPracticeAheadIdx] = useState<number | null>(null);
   const [showAllDictSenses, setShowAllDictSenses] = useState(false);
   const [showConnections, setShowConnections] = useState(!eink);
+  const [activeContextIdx, setActiveContextIdx] = useState(0);
 
   const reviewedToday = useMemo(
     () => serverReviewedToday ?? countReviewedToday(srs),
@@ -97,6 +99,11 @@ export const StudyView: React.FC<StudyViewProps> = ({
     [dataset]
   );
 
+  const seen2xCount = useMemo(
+    () => filterWordsByScope(dataset, { type: 'seen2x' }).words.length,
+    [dataset]
+  );
+
   // Reset reveal state when scope changes
   useEffect(() => {
     setRevealed(false);
@@ -115,9 +122,10 @@ export const StudyView: React.FC<StudyViewProps> = ({
       ? allInScope[practiceAheadIdx % Math.max(1, allInScope.length)]
       : queueData.queue[0];
 
-  // Reset collapsible CC-CEDICT senses when active card changes
+  // Reset collapsible CC-CEDICT senses & active encounter index when active card changes
   useEffect(() => {
     setShowAllDictSenses(false);
+    setActiveContextIdx(0);
   }, [activeWord?.id]);
 
   const handleRate = useCallback(
@@ -219,13 +227,62 @@ export const StudyView: React.FC<StudyViewProps> = ({
 
   const intervals = activeWord ? previewIntervals(activeWord.id, srs[activeWord.id]) : null;
   const activeStatus = activeWord ? getCardStatus(srs[activeWord.id]) : 'new';
-  const primaryEncounter = activeWord?.contexts?.[0];
+
+  const encounters = activeWord?.contexts ?? [];
+  const safeContextIdx = encounters.length > 0 ? activeContextIdx % encounters.length : 0;
+  const activeEncounter = encounters.length > 0 ? encounters[safeContextIdx] : undefined;
+  const encounterCount = activeWord
+    ? Math.max(activeWord.encounterCount ?? 1, encounters.length)
+    : 1;
+
+  const activeSyllables =
+    activeEncounter?.syllables && activeEncounter.syllables.length > 0
+      ? activeEncounter.syllables
+      : activeWord?.syllables ?? [];
+
+  const hasPolyphoneOverride = Boolean(
+    activeEncounter?.pinyin &&
+      activeWord &&
+      activeEncounter.pinyin !== activeWord.pinyin
+  );
+
   const matchedTradPill =
-    primaryEncounter?.matchedText &&
+    activeEncounter?.matchedText &&
     activeWord &&
-    primaryEncounter.matchedText !== activeWord.word
-      ? primaryEncounter.matchedText
+    activeEncounter.matchedText !== activeWord.word
+      ? activeEncounter.matchedText
       : null;
+
+  const displayContextFull = activeEncounter
+    ? activeEncounter.full
+    : activeWord?.context.full ?? '';
+  const displayContextPrev = activeEncounter
+    ? activeEncounter.prev
+    : activeWord?.context.prev ?? '';
+  const displayContextNext = activeEncounter
+    ? activeEncounter.next
+    : activeWord?.context.next ?? '';
+  const hasContextSplit = Boolean(
+    displayContextPrev ||
+      displayContextNext ||
+      (activeWord && displayContextFull === activeWord.word)
+  );
+
+  const displaySourceType = activeEncounter?.sourceType ?? 'kobo';
+  const displaySourceTitle = activeEncounter?.sourceTitle || activeWord?.book || '';
+  const displaySourceUrl = !eink ? sanitizeHttpUrl(activeEncounter?.sourceUrl) : null;
+
+  const activeContextMeaning =
+    activeEncounter?.contextMeaning ||
+    activeWord?.contextMeaning ||
+    activeWord?.meaning ||
+    'No LLM gloss yet.';
+  const isEncounterEnrichPending = Boolean(
+    activeEncounter &&
+      !activeEncounter.contextMeaning &&
+      (activeEncounter.contextEnrichmentStatus === 'pending' ||
+        activeEncounter.contextEnrichmentStatus === 'enriching')
+  );
 
   const enrichmentStatus = activeWord?.enrichmentStatus ?? 'ready';
   const isEnrichmentPending =
@@ -242,8 +299,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
     scope.type === 'semantic' ||
     scope.type === 'morpheme' ||
     scope.type === 'book' ||
-    scope.type === 'sourceType' ||
-    scope.type === 'seen2x';
+    scope.type === 'sourceType';
 
   const effectiveDailyCap = dailyNewCap > 0 ? dailyNewCap + extraNewAllowed : 0;
 
@@ -259,15 +315,20 @@ export const StudyView: React.FC<StudyViewProps> = ({
           >
             Recommended Queue
           </button>
-          {recent7dCount > 0 && (
-            <button
-              type="button"
-              className={`scope-pill ${scope.type === 'recent7d' ? 'active' : ''}`}
-              onClick={() => onChangeScope({ type: 'recent7d' })}
-            >
-              Recent 7d ({recent7dCount})
-            </button>
-          )}
+          <button
+            type="button"
+            className={`scope-pill ${scope.type === 'recent7d' ? 'active' : ''}`}
+            onClick={() => onChangeScope({ type: 'recent7d' })}
+          >
+            Recently Captured (7d) ({recent7dCount})
+          </button>
+          <button
+            type="button"
+            className={`scope-pill ${scope.type === 'seen2x' ? 'active' : ''}`}
+            onClick={() => onChangeScope({ type: 'seen2x' })}
+          >
+            Seen 2+× ({seen2xCount})
+          </button>
           {([1, 2, 3, 4] as const).map((tier) => (
             <button
               key={tier}
@@ -441,8 +502,8 @@ export const StudyView: React.FC<StudyViewProps> = ({
               <span className={`badge status-badge status-${activeStatus}`}>
                 {practiceAheadIdx !== null ? 'practice' : activeStatus}
               </span>
-              {(activeWord.encounterCount ?? 1) > 1 && (
-                <span className="badge neutral-badge">Seen {activeWord.encounterCount}×</span>
+              {encounterCount > 1 && (
+                <span className="badge seen-multi-badge">Seen {encounterCount}×</span>
               )}
               {isEnrichmentPending && (
                 <span className="badge enrich-pending-badge">Pending AI enrichment</span>
@@ -452,9 +513,34 @@ export const StudyView: React.FC<StudyViewProps> = ({
               )}
             </div>
             <div className="source-row">
-              <span className="book-source" title={activeWord.book}>
-                {activeWord.book}
+              <span className={`badge ${getSourceBadgeClass(displaySourceType)}`}>
+                {getSourceBadgeLabel(displaySourceType)}
               </span>
+              {displaySourceUrl ? (
+                <a
+                  href={displaySourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="book-source source-link"
+                  title={displaySourceTitle}
+                >
+                  {displaySourceTitle}
+                </a>
+              ) : (
+                <span className="book-source" title={displaySourceTitle}>
+                  {displaySourceTitle}
+                </span>
+              )}
+              {encounters.length > 1 && (
+                <button
+                  type="button"
+                  className="context-switcher-btn"
+                  onClick={() => setActiveContextIdx((i) => (i + 1) % encounters.length)}
+                  title="Cycle through captured contexts for this word"
+                >
+                  {safeContextIdx + 1} / {encounters.length} contexts ▸
+                </button>
+              )}
             </div>
           </div>
 
@@ -464,15 +550,21 @@ export const StudyView: React.FC<StudyViewProps> = ({
 
             {!revealed && showPinyinHint && (
               <div className="pinyin-hint">
-                <PinyinDisplay syllables={activeWord.syllables} eink={eink} />
+                <PinyinDisplay syllables={activeSyllables} eink={eink} />
               </div>
             )}
 
-            {(showContextOnFront || revealed) && activeWord.context.full && (
+            {(showContextOnFront || revealed) && displayContextFull && (
               <blockquote className="context-quote flashcard-context">
-                {activeWord.context.prev}
-                <mark className="context-highlight">{activeWord.word}</mark>
-                {activeWord.context.next}
+                {hasContextSplit ? (
+                  <>
+                    {displayContextPrev}
+                    <mark className="context-highlight">{activeWord.word}</mark>
+                    {displayContextNext}
+                  </>
+                ) : (
+                  displayContextFull
+                )}
               </blockquote>
             )}
 
@@ -504,8 +596,13 @@ export const StudyView: React.FC<StudyViewProps> = ({
               {/* 1. Pinyin + POS + Zipf Header */}
               <div className="answer-header">
                 <div className="pinyin-xl">
-                  <PinyinDisplay syllables={activeWord.syllables} eink={eink} />
+                  <PinyinDisplay syllables={activeSyllables} eink={eink} />
                 </div>
+                {hasPolyphoneOverride && (
+                  <span className="badge neutral-badge" title={`Default reading: ${activeWord.pinyin}`}>
+                    Context reading
+                  </span>
+                )}
                 {activeWord.pos && <span className="pos-pill">{activeWord.pos}</span>}
                 <span className="zipf-pill">Zipf {activeWord.zipf.toFixed(2)}</span>
                 {matchedTradPill && (
@@ -549,9 +646,12 @@ export const StudyView: React.FC<StudyViewProps> = ({
                     </div>
                   ) : (
                     <>
-                      <p className="meaning-primary">
-                        {activeWord.contextMeaning || activeWord.meaning || 'No LLM gloss yet.'}
-                      </p>
+                      <p className="meaning-primary">{activeContextMeaning}</p>
+                      {isEncounterEnrichPending && (
+                        <p className="muted-sm">
+                          Generating encounter-specific note in the background…
+                        </p>
+                      )}
                       {activeWord.usageNote && (
                         <div className="llm-sub-note">
                           <span className="llm-sub-label">Usage & Collocation:</span>{' '}

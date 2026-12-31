@@ -11,6 +11,31 @@
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <title>墨词 MoCi — Chinese Vocab Studio</title>
+    <script>
+      (function () {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var einkParam = params.get('eink');
+          var isEink =
+            einkParam === '1' ||
+            einkParam === 'true' ||
+            (einkParam !== '0' && localStorage.getItem('moci_eink_v1') === '1');
+          document.documentElement.dataset.eink = isEink ? 'true' : 'false';
+          var saved = localStorage.getItem('moci_theme_v1');
+          var theme =
+            saved === 'dark' || saved === 'light'
+              ? saved
+              : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          document.documentElement.dataset.theme = theme;
+          if (!isEink && theme === 'dark') {
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#141311');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

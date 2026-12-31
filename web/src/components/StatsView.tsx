@@ -1,7 +1,12 @@
-import React, { useRef, useState } from 'react';
-import type { AuthState, SrsStore, SyncStatus, VocabDataset } from '../types';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { AuthState, SourceMeta, SourceType, SrsStore, SyncStatus, VocabDataset } from '../types';
 import { getExportUrl } from '../lib/api';
 import { isCardDue } from '../lib/srs';
+import {
+  buildBookmarkletCode,
+  getSourceBadgeClass,
+  getSourceGroupLabel,
+} from '../lib/sourceUtils';
 
 interface StatsViewProps {
   dataset: VocabDataset;
@@ -20,6 +25,7 @@ interface StatsViewProps {
   onManualRefresh: () => void;
   onStudyTier: (tier: 1 | 2 | 3 | 4) => void;
   onStudyBook: (book: string) => void;
+  onStudySourceType: (sourceType: SourceType) => void;
   onImportSrs: (store: SrsStore, mode: 'merge' | 'replace') => void;
   onResetAll: () => void;
   onLogout: (allSessions?: boolean) => void;
@@ -65,16 +71,83 @@ export const StatsView: React.FC<StatsViewProps> = ({
   onManualRefresh,
   onStudyTier,
   onStudyBook,
+  onStudySourceType,
   onImportSrs,
   onResetAll,
   onLogout,
 }) => {
   const fileRef = useRef<HTMLInputElement>(null);
+  const bookmarkletLinkRef = useRef<HTMLAnchorElement>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [importNotice, setImportNotice] = useState<string | null>(null);
   const [pendingImportStore, setPendingImportStore] = useState<SrsStore | null>(null);
   const [downloadingDigest, setDownloadingDigest] = useState(false);
   const [digestNotice, setDigestNotice] = useState<string | null>(null);
+  const [bookmarkletCopied, setBookmarkletCopied] = useState(false);
+  const [showBookmarkletCode, setShowBookmarkletCode] = useState(false);
+
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://moci.local';
+  const bookmarkletCode = useMemo(() => buildBookmarkletCode(origin), [origin]);
+
+  // Attach javascript: href via DOM attribute to avoid React console security warning
+  useEffect(() => {
+    if (bookmarkletLinkRef.current) {
+      bookmarkletLinkRef.current.setAttribute('href', bookmarkletCode);
+    }
+  }, [bookmarkletCode]);
+
+  const handleCopyBookmarklet = async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(bookmarkletCode);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = bookmarkletCode;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      setBookmarkletCopied(true);
+      window.setTimeout(() => setBookmarkletCopied(false), 2500);
+    } catch {
+      setShowBookmarkletCode(true);
+    }
+  };
+
+  const groupedSources = useMemo(() => {
+    const raw: SourceMeta[] =
+      dataset.sources && dataset.sources.length > 0
+        ? dataset.sources
+        : dataset.books.map((b) => ({
+            sourceType: 'kobo' as const,
+            name: b.name,
+            count: b.count,
+          }));
+
+    const order: SourceType[] = ['kobo', 'text', 'manual', 'video'];
+    const buckets = new Map<SourceType, SourceMeta[]>();
+    for (const s of raw) {
+      const list = buckets.get(s.sourceType) ?? [];
+      list.push(s);
+      buckets.set(s.sourceType, list);
+    }
+
+    return order
+      .map((type) => {
+        const items = buckets.get(type) ?? [];
+        const totalEncounters = items.reduce((acc, item) => acc + item.count, 0);
+        return { type, items, totalEncounters };
+      })
+      .filter((g) => g.items.length > 0);
+  }, [dataset.sources, dataset.books]);
+
+  const totalSourceCount = useMemo(
+    () => groupedSources.reduce((acc, g) => acc + g.items.length, 0),
+    [groupedSources]
+  );
 
   const studiedCount = Object.keys(srs).length;
   const dueCount = Object.values(srs).filter((st) => isCardDue(st)).length;
@@ -241,7 +314,7 @@ export const StatsView: React.FC<StatsViewProps> = ({
       <div className="kpi-grid">
         <div className="card kpi-card">
           <div className="kpi-value">{dataset.stats.totalWords}</div>
-          <div className="kpi-label">Saved Kobo Words</div>
+          <div className="kpi-label">Total Saved Words</div>
         </div>
         <div className="card kpi-card">
           <div className="kpi-value">{dueCount}</div>
@@ -320,25 +393,120 @@ export const StatsView: React.FC<StatsViewProps> = ({
         </div>
       </div>
 
-      {/* Sources Breakdown */}
+      {/* Sources Breakdown (Grouped by sourceType) */}
       <div className="card section-card">
-        <h3>Reading Sources ({dataset.books.length})</h3>
-        <div className="book-list">
-          {dataset.books.map((b) => (
-            <div key={b.name} className="book-row">
-              <div>
-                <div className="book-name">{b.name}</div>
-                <div className="muted-sm">{b.count} saved words</div>
+        <h3>Reading Sources ({totalSourceCount})</h3>
+        <div className="source-groups-stack">
+          {groupedSources.map((group) => (
+            <div key={group.type} className="source-group-block">
+              <div className="source-group-header">
+                <div className="source-group-title-row">
+                  <span className={`badge ${getSourceBadgeClass(group.type)}`}>
+                    {getSourceGroupLabel(group.type)}
+                  </span>
+                  <span className="muted-sm">
+                    {group.items.length} {group.items.length === 1 ? 'source' : 'sources'} ·{' '}
+                    {group.totalEncounters} saved {group.totalEncounters === 1 ? 'entry' : 'entries'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-xs"
+                  onClick={() => onStudySourceType(group.type)}
+                >
+                  Study All {getSourceGroupLabel(group.type)}
+                </button>
               </div>
+              <div className="book-list">
+                {group.items.map((s) => (
+                  <div key={`${group.type}-${s.name}`} className="book-row">
+                    <div>
+                      <div className="book-name">{s.name}</div>
+                      <div className="muted-sm">
+                        {s.count} saved {s.count === 1 ? 'word' : 'words'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => onStudyBook(s.name)}
+                    >
+                      Study Source
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Capture Toolkit (iPhone, Mac & Bookmarklet) */}
+      <div className="card section-card capture-toolkit-card">
+        <h3>Capture Toolkit (iPhone, Mac &amp; Bookmarklet)</h3>
+        <div className="two-col-grid">
+          <div className="toolkit-subcard">
+            <div className="detail-label">Desktop Browser Bookmarklet (Mac Safari &amp; Chrome)</div>
+            <p className="muted-sm">
+              Highlight any Chinese word or sentence on any webpage and click this bookmark to extract the full enclosing sentence and open MoCi&apos;s quick-save popup (CSP-safe via <code>/capture</code>).
+            </p>
+            <div className="chip-row" style={{ marginTop: '10px' }}>
+              <a
+                ref={bookmarkletLinkRef}
+                href="#moci-bookmarklet"
+                className="btn btn-primary btn-sm bookmarklet-drag-btn"
+                onClick={(e) => {
+                  e.preventDefault();
+                  void handleCopyBookmarklet();
+                }}
+                title="Drag to your browser bookmarks bar (or click to copy code)"
+              >
+                Save to MoCi
+              </a>
               <button
                 type="button"
                 className="btn btn-outline btn-sm"
-                onClick={() => onStudyBook(b.name)}
+                onClick={() => void handleCopyBookmarklet()}
               >
-                Study Source
+                {bookmarkletCopied ? '✓ Copied Code' : 'Copy Bookmarklet Code'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setShowBookmarkletCode((v) => !v)}
+              >
+                {showBookmarkletCode ? 'Hide Code' : 'View Code'}
               </button>
             </div>
-          ))}
+            <p className="muted-sm" style={{ marginTop: '8px' }}>
+              Drag <strong>Save to MoCi</strong> to your bookmarks bar. In Safari, allow pop-up windows for your reading sites if Safari blocks the capture popup.
+            </p>
+            {showBookmarkletCode && (
+              <textarea
+                className="textarea-input bookmarklet-code-box"
+                rows={4}
+                readOnly
+                value={bookmarkletCode}
+                onFocus={(e) => e.currentTarget.select()}
+                aria-label="Bookmarklet JavaScript code"
+              />
+            )}
+          </div>
+
+          <div className="toolkit-subcard">
+            <div className="detail-label">iPhone &amp; Mac Apple Shortcut (&quot;Save to MoCi&quot;)</div>
+            <ul className="roadmap-list">
+              <li>
+                <strong>&lt;5s zero-prompt save (≤6 CJK chars):</strong> Highlight a word on iPhone Safari/apps or press <code>⌘⇧M</code> on Mac Services to save immediately with instant CC-CEDICT notification.
+              </li>
+              <li>
+                <strong>Full sentence picker (&gt;6 CJK chars):</strong> Automatically strips WeChat Read / Kindle quote wrappers (<code>——摘自《书名》</code>) and lets you pick 1+ unfamiliar words.
+              </li>
+              <li>
+                <strong>Clipboard fallback:</strong> Works via Action Button or Back Tap in apps without a Share Sheet. Full step-by-step setup in <code>docs/shortcuts.md</code>.
+              </li>
+            </ul>
+          </div>
         </div>
       </div>
 

@@ -245,3 +245,62 @@ export type StudyScope =
   | { type: 'morpheme'; char: string }
   | { type: 'book'; book: string }
   | { type: 'sourceType'; sourceType: SourceType };
+
+export interface TextCandidate {
+  word: string;
+  pinyin: string;
+  gloss: string;
+  inDeck: boolean;
+  zipf?: number;
+  hsk?: number;
+}
+
+export interface CaptureTextRequest {
+  word?: string | null;
+  context?: string | null;
+  sourceType?: 'text' | 'manual';
+  sourceTitle?: string | null;
+  sourceAuthor?: string | null;
+  sourceUrl?: string | null;
+  extractCandidates?: boolean;
+  waitForEnrichment?: boolean;
+}
+
+export interface CaptureTextWordSummary {
+  id: string;
+  word?: string;
+  pinyin: string;
+  syllables?: PinyinSyllable[];
+  dictionary?: DictionaryInfo;
+  meaning?: string;
+  contextMeaning?: string;
+  priorityTier?: 1 | 2 | 3 | 4;
+  priorityScore?: number;
+  enrichmentStatus?: EnrichmentStatus;
+  encounterCount?: number;
+}
+
+export interface CaptureTextResponse {
+  needsWordSelection?: boolean;
+  cleanedContext?: string;
+  extractedTitle?: string | null;
+  candidates?: TextCandidate[];
+  created?: boolean;
+  duplicateContext?: boolean;
+  word?: CaptureTextWordSummary;
+  contextId?: number;
+  notificationText?: string;
+}
+
+export interface ContextPatchRequest {
+  sourceTitle?: string;
+  sourceAuthor?: string | null;
+  sourceUrl?: string | null;
+  prev?: string;
+  next?: string;
+  full?: string;
+  fullContext?: string;
+  contextMeaning?: string | null;
+  pinyinOverride?: string | null;
+  videoTimestampSec?: number | null;
+}

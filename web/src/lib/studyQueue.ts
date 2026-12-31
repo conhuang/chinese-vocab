@@ -62,7 +62,7 @@ export function filterWordsByScope(
   if (scope.type === 'seen2x') {
     return {
       words: dataset.words
-        .filter((w) => (w.encounterCount ?? 1) >= 2)
+        .filter((w) => Math.max(w.encounterCount ?? 1, w.contexts?.length ?? 1) >= 2)
         .sort((a, b) => a.studyOrder - b.studyOrder),
       label: 'Seen 2+× Across Sources',
     };
@@ -97,7 +97,12 @@ export function filterWordsByScope(
     return {
       words: dataset.words
         .filter((w) => {
-          const types = w.sourceTypes && w.sourceTypes.length > 0 ? w.sourceTypes : ['kobo'];
+          const types =
+            w.sourceTypes && w.sourceTypes.length > 0
+              ? w.sourceTypes
+              : w.contexts && w.contexts.length > 0
+                ? w.contexts.map((c) => c.sourceType)
+                : ['kobo'];
           return types.includes(scope.sourceType);
         })
         .sort((a, b) => a.studyOrder - b.studyOrder),
@@ -106,7 +111,11 @@ export function filterWordsByScope(
   }
   return {
     words: dataset.words
-      .filter((w) => w.book === scope.book)
+      .filter(
+        (w) =>
+          w.book === scope.book ||
+          (w.contexts ? w.contexts.some((c) => c.sourceTitle === scope.book) : false)
+      )
       .sort((a, b) => a.studyOrder - b.studyOrder),
     label: scope.book,
   };

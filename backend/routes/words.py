@@ -18,6 +18,7 @@ from backend.scoring import (
     normalize_text,
     recompute_all_rankings,
 )
+from backend.services.text_capture import split_context_around_word, validate_source_url
 
 router = APIRouter(prefix="/api", tags=["words"])
 
@@ -36,26 +37,14 @@ class PatchContextRequest(BaseModel):
     prev: str | None = Field(default=None, max_length=500)
     next: str | None = Field(default=None, max_length=500)
     full: str | None = Field(default=None, max_length=1000)
+    fullContext: str | None = Field(default=None, max_length=1000)
     contextMeaning: str | None = Field(default=None, max_length=600)
     pinyinOverride: str | None = Field(default=None, max_length=128)
     videoTimestampSec: int | None = Field(default=None, ge=0)
 
 
 def _validate_http_url(url: str | None) -> str | None:
-    if url is None:
-        return None
-    cleaned = url.strip()
-    if not cleaned:
-        return None
-    parsed = urlsplit(cleaned)
-    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
-        raise ApiError(
-            422,
-            "VALIDATION_ERROR",
-            "sourceUrl must be a valid http:// or https:// URL.",
-            {"field": "sourceUrl"},
-        )
-    return cleaned
+    return validate_source_url(url)
 
 
 @router.patch("/words/{word_id}")
@@ -218,8 +207,21 @@ async def patch_context(
         if "next" in provided and body.next is not None:
             updates["next_context"] = new_next
 
-        if "full" in provided and body.full is not None:
-            updates["full_context"] = normalize_text(body.full.strip())
+        full_input: str | None = None
+        if "fullContext" in provided and body.fullContext is not None:
+            full_input = body.fullContext
+        elif "full" in provided and body.full is not None:
+            full_input = body.full
+
+        if full_input is not None:
+            norm_full = normalize_text(full_input.strip())
+            if "prev" not in provided and "next" not in provided:
+                parts = split_context_around_word(norm_full, word_id)
+                updates["prev_context"] = parts["prev"]
+                updates["next_context"] = parts["next"]
+                updates["full_context"] = parts["full"]
+            else:
+                updates["full_context"] = norm_full
         elif "prev" in provided or "next" in provided:
             updates["full_context"] = f"{new_prev}{word_id}{new_next}"
 
@@ -252,6 +254,24 @@ async def patch_context(
 
         updated_cur = await conn.execute("SELECT * FROM word_contexts WHERE id = ?", (context_id,))
         u = await updated_cur.fetchone()
+        w_py_cur = await conn.execute(
+            "SELECT pinyin, syllables_json FROM words WHERE id = ?", (word_id,)
+        )
+        w_py_row = await w_py_cur.fetchone()
+
+    if u["pinyin_override"]:
+        py_data = get_pinyin_data(word_id, u["pinyin_override"])
+        ctx_pinyin = py_data["pinyin"]
+        try:
+            ctx_syllables = json.loads(u["syllables_json"]) if u["syllables_json"] else py_data["syllables"]
+        except ValueError:
+            ctx_syllables = py_data["syllables"]
+    else:
+        ctx_pinyin = (w_py_row["pinyin"] if w_py_row else "") or ""
+        try:
+            ctx_syllables = json.loads(w_py_row["syllables_json"]) if (w_py_row and w_py_row["syllables_json"]) else []
+        except ValueError:
+            ctx_syllables = []
 
     return {
         "context": {
@@ -267,6 +287,8 @@ async def patch_context(
             "full": u["full_context"],
             "contextMeaning": u["context_meaning"],
             "pinyinOverride": u["pinyin_override"],
+            "pinyin": ctx_pinyin,
+            "syllables": ctx_syllables,
             "videoTimestampSec": u["video_timestamp_sec"],
             "capturedAt": int(u["captured_at"]),
         },

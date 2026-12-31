@@ -1,12 +1,16 @@
 import type {
   AuthState,
+  CaptureTextRequest,
+  CaptureTextResponse,
   ClientSurface,
+  ContextPatchRequest,
   PendingReview,
   SrsCardState,
   SrsStore,
   SyncRun,
   SyncStatus,
   VocabDataset,
+  WordEncounter,
 } from '../types';
 import {
   enqueuePendingReview,
@@ -578,6 +582,56 @@ export async function triggerEnrichRun(options?: {
     throw await parseErrorResponse(res);
   }
   return (await res.json()) as Record<string, unknown>;
+}
+
+export async function captureText(req: CaptureTextRequest): Promise<CaptureTextResponse> {
+  const res = await apiFetch('/api/capture/text', {
+    method: 'POST',
+    body: JSON.stringify(req),
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res);
+  }
+  return (await res.json()) as CaptureTextResponse;
+}
+
+export async function updateContext(
+  contextId: number,
+  patch: ContextPatchRequest
+): Promise<{
+  context: WordEncounter;
+  datasetVersion?: number;
+}> {
+  const res = await apiFetch(`/api/contexts/${encodeURIComponent(String(contextId))}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res);
+  }
+  return (await res.json()) as { context: WordEncounter; datasetVersion?: number };
+}
+
+export async function deleteContext(contextId: number): Promise<{
+  deleted: boolean;
+  contextId: number;
+  wordId: string;
+  newPrimaryContextId: number | null;
+  datasetVersion?: number;
+}> {
+  const res = await apiFetch(`/api/contexts/${encodeURIComponent(String(contextId))}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res);
+  }
+  return (await res.json()) as {
+    deleted: boolean;
+    contextId: number;
+    wordId: string;
+    newPrimaryContextId: number | null;
+    datasetVersion?: number;
+  };
 }
 
 export function getExportUrl(): string {

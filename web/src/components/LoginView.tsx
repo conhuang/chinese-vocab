@@ -3,7 +3,9 @@ import { ApiError, loginWithPassphrase } from '../lib/api';
 
 interface LoginViewProps {
   eink: boolean;
+  theme: 'light' | 'dark';
   onToggleEink: () => void;
+  onToggleTheme: () => void;
   onAuthenticated: () => void;
 }
 
@@ -41,7 +43,9 @@ function getInitialQueryError(): string | null {
 
 export const LoginView: React.FC<LoginViewProps> = ({
   eink,
+  theme,
   onToggleEink,
+  onToggleTheme,
   onAuthenticated,
 }) => {
   const [passphrase, setPassphrase] = useState('');
@@ -150,6 +154,14 @@ export const LoginView: React.FC<LoginViewProps> = ({
         </form>
 
         <div className="login-footer">
+          <button
+            type="button"
+            className="theme-btn"
+            onClick={onToggleTheme}
+            aria-pressed={!eink && theme === 'dark'}
+          >
+            {!eink && theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+          </button>
           <button
             type="button"
             className={`eink-btn ${eink ? 'active' : ''}`}

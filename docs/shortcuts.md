@@ -27,9 +27,24 @@ Apple Shortcuts authenticates with a revocable Bearer token (never your browser 
 
 ## 1. iPhone & Mac Apple Shortcut (`Save to MoCi`)
 
-Build this shortcut once on iPhone or Mac — **iCloud syncs it automatically** to both devices.
+Build or generate this shortcut once on macOS — **iCloud syncs it automatically** to your iPhone and iPad.
 
-### Shortcut Settings (Details `ⓘ`)
+### Quickest Install (Programmatic Signed `.shortcut` on macOS)
+
+Generate a cryptographically signed `Save to MoCi.shortcut` directly on your Mac and open it in the Shortcuts app for 1-click import:
+
+```bash
+TOKEN=$(.venv/bin/python -m backend.cli create-token --label "Apple Shortcut" | awk '/Token \(save now/{print $NF}')
+.venv/bin/python scripts/build_apple_shortcut.py \
+  --url "https://YOUR-MOCI-HOST" \
+  --token "$TOKEN" \
+  --output "/tmp/Save to MoCi.shortcut" \
+  --open
+```
+
+Click **Add Shortcut** in the macOS Shortcuts window, then delete `/tmp/Save to MoCi.shortcut`. iCloud automatically syncs **Save to MoCi** to your iPhone's Share Sheet (and Mac's Services menu — optionally bind `⌘⇧M` under Shortcut Details `ⓘ`).
+
+### Manual Setup (Shortcut Settings & Actions)
 
 - **Name:** `Save to MoCi`
 - **iPhone / iPad:** Enable **Show in Share Sheet** → Receive **Text** and **URLs**.

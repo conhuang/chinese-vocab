@@ -380,11 +380,18 @@ async def extract_text_candidates(
             }
         )
 
+    choice_labels = [
+        f"{c['word']} ({c['pinyin']}) — {c['gloss']}" + (" [in deck]" if c["inDeck"] else "")
+        for c in candidates
+    ]
+    choice_labels.append("Type custom word…")
+
     return {
         "needsWordSelection": True,
         "cleanedContext": cleaned_context,
         "extractedTitle": extracted_title,
         "candidates": candidates,
+        "choiceLabels": choice_labels,
     }
 
 
@@ -512,12 +519,16 @@ async def capture_text_word(
     raw_word_input = (word or "").strip()
 
     # Branch 1: Sentence-only candidate extraction
-    if extract_candidates or (
-        not raw_word_input and len(extract_cjk_chars(stripped_context)) > 6
-    ):
+    stripped_cjk_len = len(extract_cjk_chars(stripped_context))
+    if extract_candidates or (not raw_word_input and stripped_cjk_len > 6):
         async with get_read_conn(db_path) as rconn:
             payload = await extract_text_candidates(rconn, raw_context_str)
         return (200, payload)
+
+    # Branch 1b: Short raw text passed only in `context` (1..6 CJK chars, e.g. Apple Shortcut)
+    if not raw_word_input and 1 <= stripped_cjk_len <= 6:
+        raw_word_input = stripped_context
+        stripped_context = ""
 
     # Branch 2: Direct word capture
     if not raw_word_input or not extract_cjk_chars(raw_word_input):

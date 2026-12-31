@@ -264,10 +264,27 @@ async def test_extract_text_candidates_caps_at_10_and_normalizes_traditional(iso
 
     assert result["needsWordSelection"] is True
     assert len(result["candidates"]) <= 10
+    assert result["choiceLabels"][-1] == "Type custom word…"
+    assert len(result["choiceLabels"]) == len(result["candidates"]) + 1
     # Must be Simplified-normalized
     assert "官僚主义" in result["cleanedContext"]
     for c in result["candidates"]:
         assert len(c["word"]) >= 2
+
+
+@pytest.mark.asyncio
+async def test_capture_omitted_word_with_short_context_saves_directly(isolated_db: Path):
+    """Omitting `word` with 1..6 CJK chars in `context` (Apple Shortcut fast path) saves directly."""
+    status, payload = await capture_text_word(
+        word=None,
+        context="内耗",
+        source_title="Apple Shortcut",
+        db_path=isolated_db,
+    )
+    assert status == 201
+    assert payload["created"] is True
+    assert payload["word"]["id"] == "内耗"
+    assert "内耗" in payload["notificationText"]
 
 
 # ---------------------------------------------------------------------------

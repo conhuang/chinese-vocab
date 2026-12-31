@@ -719,3 +719,44 @@ def test_http_capture_auth_bearer_cookie_csrf_and_rate_limit(
         )
         assert r_limited.status_code == 429
         assert r_limited.json()["error"]["code"] == "RATE_LIMITED"
+
+
+def test_extract_x_tweet_id_strict_allowlist():
+    from backend.services.text_capture import extract_x_tweet_id
+
+    assert extract_x_tweet_id("https://x.com/user_name/status/1876543210987654321?s=46") == "1876543210987654321"
+    assert extract_x_tweet_id("https://mobile.twitter.com/i/web/status/20") == "20"
+    assert extract_x_tweet_id("https://evil-x.com/user/status/20") is None
+    assert extract_x_tweet_id("https://x.com/user/status/notanumber") is None
+    assert extract_x_tweet_id("这是一句中文 https://x.com/user/status/20") is None
+
+
+@pytest.mark.asyncio
+async def test_capture_x_status_url_resolves_tweet_and_extracts_candidates(
+    isolated_db: Path, monkeypatch: pytest.MonkeyPatch
+):
+    from backend.services import text_capture
+
+    async def fake_fetch(tweet_id: str):
+        assert tweet_id == "1234567890"
+        return (
+            "他在演讲中表现得从容不迫，观点十分犀利，令人印象深刻。",
+            "X (@tech_zh)",
+            "https://x.com/tech_zh/status/1234567890",
+        )
+
+    monkeypatch.setattr(text_capture, "fetch_x_tweet_text", fake_fetch)
+
+    status, payload = await capture_text_word(
+        word=None,
+        context="https://x.com/tech_zh/status/1234567890?s=46",
+        source_title="Apple Shortcut",
+        db_path=isolated_db,
+    )
+    assert status == 200
+    assert payload["needsWordSelection"] is True
+    assert payload["extractedTitle"] == "X (@tech_zh)"
+    assert "从容不迫" in payload["cleanedContext"]
+    words = [c["word"] for c in payload["candidates"]]
+    assert "从容不迫" in words
+    assert payload["choiceLabels"][-1] == "Type custom word…"

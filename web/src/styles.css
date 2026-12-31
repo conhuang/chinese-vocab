@@ -1305,6 +1305,13 @@ html[data-eink="true"] .select-input {
   color: var(--ink-muted);
 }
 
+.list-header-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
 .list-header-bar {
   border-bottom: 1px solid var(--border);
 }

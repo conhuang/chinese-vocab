@@ -24,6 +24,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import aiosqlite
+import httpx
 import wordfreq
 
 from backend.auth import ApiError
@@ -215,6 +216,109 @@ def strip_quote_boilerplate(context: str) -> tuple[str, str | None]:
     return (cleaned, extracted_title)
 
 
+_X_STATUS_URL_RE = re.compile(
+    r"^https?://(?:www\.|mobile\.)?(?:x|twitter)\.com/"
+    r"(?:[A-Za-z0-9_]{1,32}|i/web)/status/(\d{1,25})(?:[/?#]\S*)?$",
+    re.IGNORECASE,
+)
+_X_FETCH_TIMEOUT_SECONDS = 8.0
+
+
+def extract_x_tweet_id(raw: str | None) -> str | None:
+    """Return the numeric tweet ID if `raw` is strictly a single X/Twitter status URL."""
+    if not raw:
+        return None
+    s = raw.strip()
+    m = _X_STATUS_URL_RE.match(s)
+    return m.group(1) if m else None
+
+
+async def fetch_x_tweet_text(tweet_id: str) -> tuple[str, str, str]:
+    """Fetch public tweet text via api.fxtwitter.com using a strictly validated numeric tweet ID.
+
+    Returns `(tweet_text, source_title, canonical_url)`.
+    Raises `ApiError(422, ...)` if the tweet cannot be retrieved or has no Chinese text.
+    """
+    if not re.fullmatch(r"\d{1,25}", tweet_id):
+        raise ApiError(422, "VALIDATION_ERROR", "Invalid X/Twitter status ID.", {"field": "context"})
+
+    endpoint = f"https://api.fxtwitter.com/status/{tweet_id}"
+    try:
+        async with httpx.AsyncClient(
+            timeout=_X_FETCH_TIMEOUT_SECONDS,
+            follow_redirects=False,
+            headers={"User-Agent": "MoCi/1.0 (+https://github.com/conhuang/chinese-vocab)"},
+        ) as client:
+            resp = await client.get(endpoint)
+    except httpx.HTTPError as exc:
+        logger.warning("Failed fetching X status %s: %s", tweet_id, exc)
+        raise ApiError(
+            422,
+            "X_FETCH_FAILED",
+            "Could not fetch X post right now. Tip: use Copy Text on X and run Save to MoCi from clipboard.",
+            {"field": "context"},
+        ) from exc
+
+    if resp.status_code != 200:
+        raise ApiError(
+            422,
+            "X_FETCH_FAILED",
+            "Could not fetch X post (it may be private or deleted). Tip: use Copy Text on X and run Save to MoCi from clipboard.",
+            {"field": "context"},
+        )
+
+    try:
+        payload = resp.json()
+    except ValueError as exc:
+        raise ApiError(
+            422,
+            "X_FETCH_FAILED",
+            "Unexpected response while fetching X post. Tip: use Copy Text on X instead.",
+            {"field": "context"},
+        ) from exc
+
+    tweet = payload.get("tweet") if isinstance(payload, dict) else None
+    if not isinstance(tweet, dict):
+        raise ApiError(
+            422,
+            "X_FETCH_FAILED",
+            "X post not found or unavailable. Tip: use Copy Text on X instead.",
+            {"field": "context"},
+        )
+
+    text_parts: list[str] = []
+    main_text = str(tweet.get("text") or "").strip()
+    if main_text:
+        text_parts.append(main_text)
+
+    quote = tweet.get("quote")
+    if isinstance(quote, dict):
+        quote_text = str(quote.get("text") or "").strip()
+        if quote_text and len(extract_cjk_chars(main_text)) < 4 and extract_cjk_chars(quote_text):
+            text_parts.append(quote_text)
+
+    # Strip t.co trailing links so they don't pollute context/candidates
+    combined = re.sub(r"https?://t\.co/\S+", "", "\n".join(text_parts)).strip()
+    author = tweet.get("author") if isinstance(tweet.get("author"), dict) else {}
+    screen_name = str(author.get("screen_name") or "").strip()
+    source_title = f"X (@{screen_name})" if screen_name else "X Post"
+    canonical_url = (
+        f"https://x.com/{screen_name}/status/{tweet_id}"
+        if screen_name
+        else f"https://x.com/i/web/status/{tweet_id}"
+    )
+
+    if not extract_cjk_chars(combined):
+        raise ApiError(
+            422,
+            "VALIDATION_ERROR",
+            "That X post does not contain any Chinese text to extract.",
+            {"field": "context"},
+        )
+
+    return (combined, source_title, canonical_url)
+
+
 def validate_source_url(url: str | None) -> str | None:
     """Strictly validate that `sourceUrl` uses `http://` or `https://` with a non-empty host.
 
@@ -296,12 +400,15 @@ async def extract_text_candidates(
     conn: aiosqlite.Connection,
     raw_context: str,
     max_candidates: int = MAX_CANDIDATES_DEFAULT,
+    fallback_title: str | None = None,
 ) -> dict[str, Any]:
     """Extract and rank learner-value vocabulary candidates from a Chinese sentence (SPEC §5.4)."""
     stripped_ctx, extracted_title = strip_quote_boilerplate(raw_context)
     cleaned_context = normalize_text(stripped_ctx)
     if extracted_title:
         extracted_title = extracted_title.strip()
+    elif fallback_title:
+        extracted_title = fallback_title.strip()
 
     cedict = load_cedict()
     raw_tokens = _segment_cedict_longest_match(cleaned_context, cedict)
@@ -515,14 +622,34 @@ async def capture_text_word(
     clean_url = validate_source_url(source_url)
 
     raw_context_str = (context or "").strip()
-    stripped_context, extracted_title = strip_quote_boilerplate(raw_context_str)
     raw_word_input = (word or "").strip()
+
+    # Branch 0: Bare X/Twitter status URL shared from iPhone X app -> resolve tweet text
+    x_fallback_title: str | None = None
+    if not raw_word_input and raw_context_str:
+        tweet_id = extract_x_tweet_id(raw_context_str)
+        if tweet_id is not None:
+            tweet_text, x_title, x_url = await fetch_x_tweet_text(tweet_id)
+            raw_context_str = tweet_text
+            x_fallback_title = x_title
+            if not clean_url:
+                clean_url = x_url
+            if not source_title or source_title.strip() in ("", "Apple Shortcut", "iOS Capture", "Mac Capture"):
+                source_title = x_title
+
+    stripped_context, extracted_title = strip_quote_boilerplate(raw_context_str)
+    if not extracted_title and x_fallback_title:
+        extracted_title = x_fallback_title
 
     # Branch 1: Sentence-only candidate extraction
     stripped_cjk_len = len(extract_cjk_chars(stripped_context))
     if extract_candidates or (not raw_word_input and stripped_cjk_len > 6):
         async with get_read_conn(db_path) as rconn:
-            payload = await extract_text_candidates(rconn, raw_context_str)
+            payload = await extract_text_candidates(
+                rconn,
+                raw_context_str,
+                fallback_title=x_fallback_title,
+            )
         return (200, payload)
 
     # Branch 1b: Short raw text passed only in `context` (1..6 CJK chars, e.g. Apple Shortcut)

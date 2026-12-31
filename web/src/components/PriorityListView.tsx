@@ -13,6 +13,31 @@ interface PriorityListViewProps {
 const PAGE_SIZE = 20;
 
 type SourceTypeFilter = 'all' | 'kobo' | 'text' | 'manual';
+type SortMode = 'priority' | 'recent';
+
+function getWordLatestCapturedAt(w: VocabWord): number {
+  let latest = w.createdAt ?? 0;
+  if (w.contexts && w.contexts.length > 0) {
+    for (const c of w.contexts) {
+      if (c.capturedAt && c.capturedAt > latest) latest = c.capturedAt;
+    }
+  }
+  return latest;
+}
+
+function formatRelativeCaptured(tsMs: number): string {
+  if (!tsMs) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - tsMs) / 1000));
+  if (diffSec < 90) return 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay === 1) return 'Yesterday';
+  if (diffDay < 7) return `${diffDay}d ago`;
+  return new Date(tsMs).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
 
 function getWordSourceTypes(w: VocabWord): SourceType[] {
   if (w.sourceTypes && w.sourceTypes.length > 0) return w.sourceTypes;
@@ -38,6 +63,7 @@ export const PriorityListView: React.FC<PriorityListViewProps> = ({
   const [onlySeen2x, setOnlySeen2x] = useState<boolean>(false);
   const [bookFilter, setBookFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<SortMode>('priority');
   const [page, setPage] = useState(1);
 
   const clusterNameMap = useMemo(
@@ -62,7 +88,7 @@ export const PriorityListView: React.FC<PriorityListViewProps> = ({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return dataset.words.filter((w) => {
+    const list = dataset.words.filter((w) => {
       if (tierFilter > 0 && w.priorityTier !== tierFilter) return false;
       if (sourceTypeFilter !== 'all') {
         const types = getWordSourceTypes(w);
@@ -95,7 +121,16 @@ export const PriorityListView: React.FC<PriorityListViewProps> = ({
       }
       return true;
     });
-  }, [dataset.words, query, tierFilter, sourceTypeFilter, onlySeen2x, bookFilter, statusFilter, srs]);
+
+    if (sortBy === 'recent') {
+      return [...list].sort(
+        (a, b) =>
+          getWordLatestCapturedAt(b) - getWordLatestCapturedAt(a) ||
+          (b.seq ?? 0) - (a.seq ?? 0)
+      );
+    }
+    return list;
+  }, [dataset.words, query, tierFilter, sourceTypeFilter, onlySeen2x, bookFilter, statusFilter, sortBy, srs]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -223,10 +258,33 @@ export const PriorityListView: React.FC<PriorityListViewProps> = ({
 
       <div className="card">
         <div className="list-header-bar">
-          <span>
-            Showing <strong>{pageWords.length}</strong> of <strong>{filtered.length}</strong> words
-            (ranked by Priority Score)
-          </span>
+          <div className="list-header-left">
+            <span>
+              Showing <strong>{pageWords.length}</strong> of <strong>{filtered.length}</strong> words
+            </span>
+            <div className="segmented" role="group" aria-label="Sort words">
+              <button
+                type="button"
+                className={`seg-btn ${sortBy === 'priority' ? 'active' : ''}`}
+                onClick={() => {
+                  setSortBy('priority');
+                  setPage(1);
+                }}
+              >
+                Priority
+              </button>
+              <button
+                type="button"
+                className={`seg-btn ${sortBy === 'recent' ? 'active' : ''}`}
+                onClick={() => {
+                  setSortBy('recent');
+                  setPage(1);
+                }}
+              >
+                Recently Added
+              </button>
+            </div>
+          </div>
           <div className="pagination">
             <button
               type="button"
@@ -268,6 +326,11 @@ export const PriorityListView: React.FC<PriorityListViewProps> = ({
                 <span>{getWordPreview(w)}</span>
               </div>
               <div className="word-row-right">
+                {sortBy === 'recent' && getWordLatestCapturedAt(w) > 0 && (
+                  <span className="badge neutral-badge">
+                    {formatRelativeCaptured(getWordLatestCapturedAt(w))}
+                  </span>
+                )}
                 {getWordEncounterCount(w) >= 2 && (
                   <span
                     className="badge encounter-count-badge"

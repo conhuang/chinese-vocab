@@ -71,20 +71,45 @@ def _var_attachment(var_spec: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _action_output(output_uuid: str, output_name: str) -> dict[str, Any]:
-    return {
+def _action_output(
+    output_uuid: str,
+    output_name: str,
+    *,
+    as_text: bool = False,
+) -> dict[str, Any]:
+    d: dict[str, Any] = {
         "Type": "ActionOutput",
         "OutputUUID": output_uuid,
         "OutputName": output_name,
     }
+    if as_text:
+        d["Aggrandizements"] = [
+            {
+                "Type": "WFCoercionVariableAggrandizement",
+                "CoercionItemClass": "WFStringContentItem",
+            }
+        ]
+    return d
+
+
+def _named_var(name: str) -> dict[str, Any]:
+    return {"Type": "Variable", "VariableName": name}
 
 
 def _extension_input() -> dict[str, Any]:
     return {"Type": "ExtensionInput"}
 
 
-def _repeat_item() -> dict[str, Any]:
-    return {"Type": "Variable", "VariableName": "Repeat Item"}
+def _repeat_item(*, as_text: bool = False) -> dict[str, Any]:
+    d: dict[str, Any] = {"Type": "Variable", "VariableName": "Repeat Item"}
+    if as_text:
+        d["Aggrandizements"] = [
+            {
+                "Type": "WFCoercionVariableAggrandizement",
+                "CoercionItemClass": "WFStringContentItem",
+            }
+        ]
+    return d
 
 
 def _dict_field(items: list[tuple[str, str | dict[str, Any]]]) -> dict[str, Any]:
@@ -118,11 +143,11 @@ def build_shortcut_plist(base_url: str, api_token: str) -> dict[str, Any]:
     u_labels = _uid()
     u_picked = _uid()
     g_rep1 = _uid()
+    u_choice_txt = _uid()
     g_if2 = _uid()
     u_custom = _uid()
     u_split = _uid()
     u_first = _uid()
-    u_target = _uid()
     u_resp2 = _uid()
     u_notif2 = _uid()
 
@@ -260,17 +285,28 @@ def build_shortcut_plist(base_url: str, api_token: str) -> dict[str, Any]:
                 "WFInput": _var_attachment(_action_output(u_picked, "PickedChoices")),
             },
         },
-        # If Repeat Item is "Type custom word…" -> Ask for Input, else split on space & take first item
+        # Coerce Repeat Item explicitly to Text (WFStringContentItem) so `If ... is ...` is typed on iOS/macOS
+        {
+            "WFWorkflowActionIdentifier": "is.workflow.actions.gettext",
+            "WFWorkflowActionParameters": {
+                "UUID": u_choice_txt,
+                "CustomOutputName": "ChoiceText",
+                "WFTextActionText": _text_token([_repeat_item()]),
+            },
+        },
+        # If ChoiceText (as Text) is "Type custom word…" -> Ask for Input, else split on space & take first item
         {
             "WFWorkflowActionIdentifier": "is.workflow.actions.conditional",
             "WFWorkflowActionParameters": {
                 "GroupingIdentifier": g_if2,
                 "WFControlFlowMode": 0,
-                "WFCondition": 4,  # Is
+                "WFCondition": 4,  # Is (exact string match)
                 "WFConditionalActionString": "Type custom word…",
                 "WFInput": {
                     "Type": "Variable",
-                    "Variable": _var_attachment(_repeat_item()),
+                    "Variable": _var_attachment(
+                        _action_output(u_choice_txt, "ChoiceText", as_text=True)
+                    ),
                 },
             },
         },
@@ -280,6 +316,13 @@ def build_shortcut_plist(base_url: str, api_token: str) -> dict[str, Any]:
                 "UUID": u_custom,
                 "WFAskActionPrompt": "Enter Chinese word to save:",
                 "WFInputType": "Text",
+            },
+        },
+        {
+            "WFWorkflowActionIdentifier": "is.workflow.actions.setvariable",
+            "WFWorkflowActionParameters": {
+                "WFVariableName": "TargetWord",
+                "WFInput": _var_attachment(_action_output(u_custom, "Provided Input")),
             },
         },
         {
@@ -293,7 +336,7 @@ def build_shortcut_plist(base_url: str, api_token: str) -> dict[str, Any]:
             "WFWorkflowActionIdentifier": "is.workflow.actions.text.split",
             "WFWorkflowActionParameters": {
                 "UUID": u_split,
-                "text": _var_attachment(_repeat_item()),
+                "text": _var_attachment(_action_output(u_choice_txt, "ChoiceText", as_text=True)),
                 "WFTextSeparator": "Spaces",
             },
         },
@@ -306,10 +349,15 @@ def build_shortcut_plist(base_url: str, api_token: str) -> dict[str, Any]:
             },
         },
         {
+            "WFWorkflowActionIdentifier": "is.workflow.actions.setvariable",
+            "WFWorkflowActionParameters": {
+                "WFVariableName": "TargetWord",
+                "WFInput": _var_attachment(_action_output(u_first, "Item from List")),
+            },
+        },
+        {
             "WFWorkflowActionIdentifier": "is.workflow.actions.conditional",
             "WFWorkflowActionParameters": {
-                "UUID": u_target,
-                "CustomOutputName": "TargetWord",
                 "GroupingIdentifier": g_if2,
                 "WFControlFlowMode": 2,
             },
@@ -327,7 +375,7 @@ def build_shortcut_plist(base_url: str, api_token: str) -> dict[str, Any]:
                 "WFHTTPBodyType": "JSON",
                 "WFJSONValues": _dict_field(
                     [
-                        ("word", _text_token([_action_output(u_target, "TargetWord")])),
+                        ("word", _text_token([_named_var("TargetWord")])),
                         ("context", _text_token([_action_output(u_clean, "CleanedContext")])),
                         ("sourceTitle", _text_token([_action_output(u_title, "ExtractedTitle")])),
                         ("sourceType", "text"),
